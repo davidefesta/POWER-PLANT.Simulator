@@ -1,0 +1,10 @@
+.claude/
+__pycache__/
+*.pyc
+.DS_Store
+simulatore_backup_*.html
+*.pdf
+.venv/
+
+# vecchia versione non più usata
+App.jsx

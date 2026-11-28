@@ -1,0 +1,2046 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulatore Impianti Industriali 3D — versione completa</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #f8fafc; color: #1e293b; }
+    .container { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+
+    h1 { font-size: 22px; font-weight: 700; color: #0f172a; }
+    .subtitle { font-size: 13px; color: #94a3b8; margin-top: 4px; }
+    .ver-link { display: inline-block; margin-top: 8px; font-size: 12px; font-weight: 600; color: #475569; text-decoration: none; border: 1.5px solid #e2e8f0; border-radius: 99px; padding: 3px 10px; background: #fff; }
+    .ver-link:hover { border-color: #94a3b8; color: #0f172a; }
+    .carnot { text-align: center; font-size: 12px; color: #64748b; margin: -4px 0 14px; line-height: 1.5; }
+
+    .tab-btn {
+      padding: 6px 14px; border-radius: 99px; font-size: 13px; font-weight: 500;
+      border: 1.5px solid #e2e8f0; background: #fff; cursor: pointer; transition: all .15s;
+    }
+    .tab-btn:hover { border-color: #94a3b8; }
+    .tab-btn.active { color: #fff; border-color: transparent; }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 20px; }
+    .card h2 { font-size: 14px; font-weight: 600; color: #475569; margin-bottom: 16px; }
+
+    .campo { margin-bottom: 14px; }
+    .campo-header { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+    .campo-label { color: #64748b; }
+    .campo-val { font-family: monospace; font-weight: 600; }
+    input[type=range] { width: 100%; height: 6px; border-radius: 4px; appearance: none; background: #e2e8f0; cursor: pointer; outline: none; }
+    input[type=range]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; cursor: pointer; }
+    .range-labels { display: flex; justify-content: space-between; font-size: 11px; color: #94a3b8; margin-top: 2px; }
+
+    .btn-simula { width: 100%; margin-top: 18px; padding: 10px; border-radius: 10px; font-size: 14px; font-weight: 600; color: #fff; border: none; cursor: pointer; transition: opacity .15s; }
+    .btn-simula:disabled { opacity: .5; cursor: not-allowed; }
+
+    .errore { margin-top: 10px; padding: 8px 12px; background: #fef2f2; color: #dc2626; border-radius: 8px; font-size: 13px; }
+
+    .gauge-wrap { display: flex; justify-content: center; margin-bottom: 16px; }
+    .gauge-wrap svg { max-width: 180px; width: 100%; }
+
+    .risultati-lista { font-size: 13px; }
+    .risultati-riga { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #f1f5f9; }
+    .risultati-riga:last-child { border: none; }
+    .riga-chiave { color: #64748b; }
+    .riga-val { font-family: monospace; font-weight: 500; color: #0f172a; }
+
+    .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 180px; color: #94a3b8; font-size: 13px; }
+    .empty-icon { font-size: 36px; margin-bottom: 8px; }
+
+    footer { text-align: center; font-size: 12px; color: #94a3b8; margin-top: 24px; }
+    code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+
+    .delta-badge { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; margin-left: 6px; }
+    .delta-pos { background: #dcfce7; color: #16a34a; }
+    .delta-neg { background: #fee2e2; color: #dc2626; }
+
+    .export-row { display: flex; gap: 8px; margin-top: 14px; }
+    .btn-export { flex: 1; padding: 7px; border-radius: 8px; font-size: 12px; font-weight: 500; border: 1.5px solid #e2e8f0; background: #fff; cursor: pointer; color: #475569; transition: all .15s; }
+    .btn-export:hover { border-color: #94a3b8; background: #f8fafc; }
+
+    .section-row { display: flex; justify-content: space-between; align-items: center; margin: 20px 0 12px; }
+    .section-row h3 { font-size: 15px; font-weight: 600; color: #334155; }
+    .toggle-pill { padding: 5px 14px; border-radius: 99px; font-size: 12px; font-weight: 500; border: 1.5px solid #e2e8f0; background: #fff; cursor: pointer; transition: all .15s; }
+    .toggle-pill.on { background: #0f172a; color: #fff; border-color: #0f172a; }
+
+    /* 3D View */
+    .canvas3d-card { background: #0f172a; border: 1px solid #1e293b; border-radius: 14px; overflow: hidden; position: relative; margin-top: 16px; }
+    .canvas3d-header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px 10px; }
+    .canvas3d-title { font-size: 14px; font-weight: 600; color: #94a3b8; }
+    .canvas3d-hint { font-size: 11px; color: #475569; }
+    .canvas3d-wrap { width: 100%; height: 460px; }
+    .canvas3d-wrap canvas { display: block; }
+    .phase-badge { position: absolute; top: 56px; left: 18px; padding: 4px 12px; border-radius: 99px; font-size: 12px; font-weight: 700; letter-spacing: .08em; pointer-events: none; transition: background .3s, color .3s; }
+
+    /* Waterfall */
+    .waterfall-wrap { position: relative; height: 220px; }
+
+    /* Sweep */
+    .sweep-controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 14px; }
+    .sweep-field { display: flex; flex-direction: column; gap: 3px; }
+    .sweep-field label { font-size: 11px; color: #64748b; font-weight: 500; }
+    .sweep-field select, .sweep-field input[type=number] { padding: 5px 8px; border: 1.5px solid #e2e8f0; border-radius: 6px; font-size: 13px; color: #1e293b; outline: none; background: #fff; }
+    .sweep-field select:focus, .sweep-field input[type=number]:focus { border-color: #94a3b8; }
+    .sweep-chart-wrap { position: relative; height: 280px; }
+
+    /* Confronto */
+    .confronto-sel { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+    .confronto-sel select { padding: 5px 10px; border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 13px; color: #1e293b; outline: none; background: #fff; }
+    .confronto-cell { padding: 6px 4px; font-size: 13px; border-bottom: 1px solid #f1f5f9; text-align: center; }
+    .confronto-cell.key { text-align: left; color: #64748b; font-size: 12px; }
+    .confronto-cell.delta-pos { color: #16a34a; font-weight: 600; }
+    .confronto-cell.delta-neg { color: #dc2626; font-weight: 600; }
+    .confronto-header { font-size: 12px; font-weight: 600; color: #475569; padding-bottom: 8px; border-bottom: 2px solid #f1f5f9; text-align: center; }
+    .btn-confronta { padding: 6px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; border: none; cursor: pointer; color: #fff; transition: opacity .15s; }
+    .btn-confronta:disabled { opacity: .5; }
+
+    /* ── Scheda «Come funziona» ── */
+    .spieg-card { margin-bottom: 16px; }
+    .spieg-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .spieg-kicker { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+    .spieg-title { font-size: 17px; font-weight: 700; color: #0f172a; margin-top: 2px; }
+    .spieg-breve { font-size: 13px; font-weight: 400; color: #64748b; }
+    .sez-tabs { display: flex; gap: 4px; margin: 14px 0 0; border-bottom: 1.5px solid #f1f5f9; overflow-x: auto; }
+    .sez-tab { padding: 8px 12px; font-size: 13px; font-weight: 500; color: #64748b; background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1.5px; cursor: pointer; white-space: nowrap; }
+    .sez-tab:hover { color: #0f172a; }
+    .sez-tab.on { font-weight: 600; }
+    .sez-body { padding-top: 14px; animation: fadein .2s ease; }
+    @keyframes fadein { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+    .spieg-p { font-size: 14px; line-height: 1.6; color: #334155; max-width: 72ch; }
+    .spieg-dove { font-size: 13px; color: #475569; margin-top: 10px; line-height: 1.5; }
+    .formula-box { margin-top: 12px; padding: 10px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: #0f172a; white-space: pre-wrap; }
+    .nota-box { margin-top: 10px; padding: 8px 12px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; font-size: 12.5px; color: #92400e; line-height: 1.5; }
+    .spieg-next { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
+    .link-btn { background: none; border: none; font-size: 13px; font-weight: 600; cursor: pointer; padding: 0; }
+    .link-btn:hover { text-decoration: underline; }
+    .hint { font-size: 12px; color: #94a3b8; line-height: 1.5; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+    .fasi-lista { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+    .fase-row { display: flex; gap: 12px; align-items: flex-start; padding: 9px 12px; border: 1.5px solid #f1f5f9; border-radius: 10px; cursor: pointer; transition: all .15s; outline: none; }
+    .fase-row:hover, .fase-row:focus { border-color: #cbd5e1; }
+    .fase-row.extra { cursor: default; }
+    .fase-badge { flex-shrink: 0; min-width: 52px; text-align: center; padding: 3px 8px; border-radius: 99px; font-size: 12px; font-weight: 700; color: #fff; font-family: ui-monospace, Menlo, monospace; }
+    .fase-nome { font-size: 13.5px; font-weight: 600; color: #0f172a; }
+    .fase-desc { font-size: 12.5px; color: #64748b; line-height: 1.5; margin-top: 2px; }
+    .pin { margin-left: 6px; font-size: 11px; }
+    .comp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+    .comp-card { padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
+    .comp-nome { font-size: 13px; font-weight: 600; color: #0f172a; }
+    .comp-desc { font-size: 12.5px; color: #64748b; margin-top: 3px; line-height: 1.45; }
+    .esp-lista { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .esp-card { border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; transition: border-color .15s; }
+    .esp-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .esp-testo { font-size: 13.5px; font-weight: 500; color: #1e293b; }
+    .btn-prova { flex-shrink: 0; padding: 6px 12px; border-radius: 8px; border: none; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .btn-prova:hover { opacity: .9; }
+    .esp-esito { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #e2e8f0; animation: fadein .2s ease; }
+    .esp-eta { font-size: 13px; color: #0f172a; margin-bottom: 6px; }
+    .esp-eta.muted { color: #94a3b8; }
+    .esp-perche { font-size: 12.5px; color: #475569; line-height: 1.55; }
+
+    /* ── Tooltip ⓘ ── */
+    .infotip { position: relative; display: inline-block; margin-left: 5px; color: #94a3b8; font-size: 12px; cursor: help; outline: none; }
+    .infotip:hover, .infotip:focus { color: #475569; }
+    .tip-pop { display: none; position: absolute; left: -8px; top: 20px; z-index: 30; width: 240px; padding: 8px 10px; background: #0f172a; color: #e2e8f0; font-size: 12px; font-weight: 400; line-height: 1.45; border-radius: 8px; box-shadow: 0 6px 20px rgba(15,23,42,.25); }
+    .infotip:hover .tip-pop, .infotip:focus .tip-pop { display: block; }
+
+    /* ── Controlli parametri ── */
+    .param-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 8px; }
+    .param-head h2 { margin-bottom: 0 !important; }
+    .param-tools { display: flex; gap: 6px; align-items: center; }
+    .switch { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #475569; cursor: pointer; user-select: none; }
+    .switch input { display: none; }
+    .switch .track { width: 30px; height: 17px; border-radius: 99px; background: #cbd5e1; position: relative; transition: background .15s; }
+    .switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: #fff; transition: transform .15s; }
+    .switch input:checked + .track::after { transform: translateX(13px); }
+    .btn-mini { padding: 4px 10px; border-radius: 99px; font-size: 12px; border: 1.5px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; }
+    .btn-mini:hover { border-color: #94a3b8; }
+    .campo-val.modificato::after { content: " •"; color: #f59e0b; }
+    .live-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #10b981; margin-right: 6px; animation: pulse 1s infinite; vertical-align: middle; }
+    @keyframes pulse { 50% { opacity: .3; } }
+    .eta-delta { text-align: center; font-size: 12px; color: #64748b; margin: -8px 0 12px; }
+    .risultati-riga[title]:hover .riga-chiave { color: #0f172a; text-decoration: underline dotted; cursor: help; }
+
+    /* ── Diagramma: chip delle fasi ── */
+    .diag-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .diag-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; font-size: 12px; border: 1.5px solid #e2e8f0; background: #fff; color: #334155; cursor: pointer; transition: all .15s; }
+    .diag-chip:hover { border-color: #94a3b8; }
+    .diag-fase-info { min-height: 20px; font-size: 12.5px; color: #475569; margin-bottom: 8px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<!-- ══════════════════════════════════════════════════════════
+     3D SCENE BUILDERS — plain JS (not Babel/JSX)
+     ══════════════════════════════════════════════════════════ -->
+<script>
+// ── Utilities ──────────────────────────────────────────────────────────────
+
+const LABEL_RES = 3;        // supersampling del canvas: testo nitido anche da vicino
+const LABEL_PX_PER_UNIT = 62;
+
+function makeLabel3d(text, sub, fg) {
+  const R = LABEL_RES;
+  const titleFont = `bold ${30*R}px system-ui, sans-serif`;
+  const subFont   = `600 ${21*R}px system-ui, sans-serif`;
+  const cv = document.createElement('canvas');
+  const ctx = cv.getContext('2d');
+  ctx.font = titleFont;
+  let textW = ctx.measureText(text).width;
+  if (sub) { ctx.font = subFont; textW = Math.max(textW, ctx.measureText(sub).width); }
+  const w = Math.ceil(textW + 40*R), h = (sub ? 90 : 60) * R;
+  cv.width = w; cv.height = h;
+  ctx.fillStyle = 'rgba(15,23,42,0.9)';
+  roundRect(ctx, 0, 0, w, h, 12*R);
+  ctx.fill();
+  ctx.strokeStyle = fg || '#e2e8f0';
+  ctx.globalAlpha = 0.5;
+  ctx.lineWidth = 2*R;
+  roundRect(ctx, R, R, w - 2*R, h - 2*R, 11*R);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = fg || '#e2e8f0';
+  ctx.font = titleFont;
+  ctx.fillText(text, w/2, (sub ? 32 : 31) * R);
+  if (sub) {
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = subFont;
+    ctx.fillText(sub, w/2, 66 * R);
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.minFilter = THREE.LinearFilter;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sp  = new THREE.Sprite(mat);
+  sp.scale.set(w / (LABEL_PX_PER_UNIT*R), h / (LABEL_PX_PER_UNIT*R), 1);
+  sp.renderOrder = 10;
+  return sp;
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.arcTo(x+w,y, x+w,y+h, r);
+  ctx.arcTo(x+w,y+h, x,y+h, r);
+  ctx.arcTo(x,y+h, x,y, r);
+  ctx.arcTo(x,y, x+w,y, r);
+  ctx.closePath();
+}
+
+function makePipe(scene, pts, radius, color, opacity) {
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const geo   = new THREE.TubeGeometry(curve, 40, radius, 8, false);
+  const mat   = new THREE.MeshStandardMaterial({
+    color, roughness: 0.4, metalness: 0.7,
+    transparent: opacity < 1, opacity: opacity ?? 1,
+  });
+  const m = new THREE.Mesh(geo, mat);
+  scene.add(m);
+  return { mesh: m, curve, dispose() { geo.dispose(); mat.dispose(); scene.remove(m); } };
+}
+
+function makeParticles(scene, curve, n, c1, c2, baseSpeed) {
+  const col1 = new THREE.Color(c1), col2 = new THREE.Color(c2);
+  const meshes = [];
+  for (let i = 0; i < n; i++) {
+    const geo = new THREE.SphereGeometry(0.09, 6, 4);
+    const mat = new THREE.MeshStandardMaterial({ color: c1, emissive: c1, emissiveIntensity: 0.7 });
+    const m   = new THREE.Mesh(geo, mat);
+    scene.add(m);
+    meshes.push({ m, t: i / n });
+  }
+  function update(dt, speedMult) {
+    meshes.forEach(p => {
+      p.t = (p.t + dt * baseSpeed * (speedMult ?? 1)) % 1;
+      const pos = curve.getPointAt(p.t);
+      p.m.position.copy(pos);
+      const c = col1.clone().lerp(col2, p.t);
+      p.m.material.color.copy(c);
+      p.m.material.emissive.copy(c);
+    });
+  }
+  function dispose() {
+    meshes.forEach(({ m }) => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); });
+  }
+  return { update, dispose };
+}
+
+function baseScene(container) {
+  const W = container.clientWidth, H = container.clientHeight || 460;
+  const scene    = new THREE.Scene();
+  scene.background = new THREE.Color(0x0f172a);
+  scene.fog      = new THREE.FogExp2(0x0f172a, 0.025);
+
+  const cam = new THREE.PerspectiveCamera(52, W/H, 0.1, 100);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(W, H);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  container.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(cam, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.07;
+  controls.minDistance   = 4;
+  controls.maxDistance   = 28;
+  controls.maxPolarAngle = Math.PI * 0.48;
+
+  scene.add(new THREE.AmbientLight(0x94a3b8, 0.35));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.7);
+  sun.position.set(8, 14, 8); sun.castShadow = true;
+  scene.add(sun);
+
+  const grid = new THREE.GridHelper(30, 30, 0x1e293b, 0x1e293b);
+  grid.position.y = -2.2;
+  scene.add(grid);
+
+  function onResize() {
+    const W2 = container.clientWidth, H2 = container.clientHeight || 460;
+    cam.aspect = W2/H2; cam.updateProjectionMatrix();
+    renderer.setSize(W2, H2);
+  }
+  window.addEventListener('resize', onResize);
+
+  return { scene, cam, renderer, controls, onResize };
+}
+
+// ══════════════════════════════════════════════════════════════
+//  RANKINE 3D SCENE
+// ══════════════════════════════════════════════════════════════
+
+function buildRankineScene(container, risultati, colore) {
+  const { scene, cam, renderer, controls, onResize } = baseScene(container);
+  const clock = new THREE.Clock();
+  let animId  = null;
+  const toDispose = [];
+
+  cam.position.set(0, 9, 14);
+  cam.lookAt(0, 0, 0);
+
+  const stdMat = (c, e=0, ei=0, r=0.3, m=0.7) =>
+    new THREE.MeshStandardMaterial({ color:c, emissive:e, emissiveIntensity:ei, roughness:r, metalness:m });
+
+  // ── Boiler (left-back) ────────────────────────────────
+  const boilerGeo = new THREE.BoxGeometry(2.4, 4, 2);
+  const boilerMat = stdMat(0xb91c1c, 0x7f1d1d, 0.45, 0.3, 0.5);
+  const boiler    = new THREE.Mesh(boilerGeo, boilerMat);
+  boiler.position.set(-4, 0, -3.5);
+  boiler.castShadow = true;
+  scene.add(boiler);
+  toDispose.push(boilerGeo, boilerMat);
+
+  // Boiler glow
+  const boilerLight = new THREE.PointLight(0xff5500, 3, 6);
+  boilerLight.position.set(-4, 1.5, -3.5);
+  scene.add(boilerLight);
+
+  // Chimney
+  const chGeo = new THREE.CylinderGeometry(0.25, 0.3, 2, 12);
+  const chMat = stdMat(0x374151);
+  const ch    = new THREE.Mesh(chGeo, chMat);
+  ch.position.set(-4, 4, -4.2);
+  scene.add(ch);
+  toDispose.push(chGeo, chMat);
+
+  // ── Turbine + Generator (right-back) ──────────────────
+  const turbGeo = new THREE.CylinderGeometry(1, 1.2, 3, 18);
+  const turbMat = stdMat(0x334155, 0x1e3a8a, 0.1, 0.2, 0.9);
+  const turbine = new THREE.Mesh(turbGeo, turbMat);
+  turbine.rotation.z = Math.PI / 2;
+  turbine.position.set(4.2, 0, -3.5);
+  scene.add(turbine);
+  toDispose.push(turbGeo, turbMat);
+
+  // Turbine rotor (spinning)
+  const rotorGrp = new THREE.Group();
+  rotorGrp.position.set(4.2, 0, -3.5);
+  scene.add(rotorGrp);
+
+  const discGeo = new THREE.CylinderGeometry(0.85, 0.85, 0.25, 18);
+  const discMat = stdMat(0x1d4ed8, 0x1e40af, 0.4, 0.1, 0.95);
+  const disc    = new THREE.Mesh(discGeo, discMat);
+  disc.rotation.z = Math.PI / 2;
+  rotorGrp.add(disc);
+  toDispose.push(discGeo, discMat);
+
+  for (let i = 0; i < 10; i++) {
+    const a    = (i / 10) * Math.PI * 2;
+    const bGeo = new THREE.BoxGeometry(0.08, 0.65, 0.14);
+    const bMat = stdMat(0x60a5fa, 0x3b82f6, 0.2);
+    const b    = new THREE.Mesh(bGeo, bMat);
+    b.position.set(Math.cos(a)*0.5, Math.sin(a)*0.5, 0);
+    b.rotation.z = a;
+    disc.add(b);
+    toDispose.push(bGeo, bMat);
+  }
+
+  // Generator
+  const genGeo = new THREE.CylinderGeometry(0.7, 0.7, 2.2, 16);
+  const genMat = stdMat(0x1e293b, 0, 0, 0.4, 0.8);
+  const gen    = new THREE.Mesh(genGeo, genMat);
+  gen.rotation.z = Math.PI / 2;
+  gen.position.set(6.8, 0, -3.5);
+  scene.add(gen);
+  toDispose.push(genGeo, genMat);
+
+  const shaftGeo = new THREE.CylinderGeometry(0.12, 0.12, 2.2, 8);
+  const shaftMat = stdMat(0xf59e0b, 0, 0, 0.1, 0.95);
+  const shaft    = new THREE.Mesh(shaftGeo, shaftMat);
+  shaft.rotation.z = Math.PI / 2;
+  shaft.position.set(5.5, 0, -3.5);
+  scene.add(shaft);
+  toDispose.push(shaftGeo, shaftMat);
+
+  // ── Condenser (right-front) ───────────────────────────
+  const condGeo = new THREE.BoxGeometry(3.5, 1.8, 2.2);
+  const condMat = stdMat(0x1d4ed8, 0x1e3a8a, 0.12, 0.3, 0.6);
+  const cond    = new THREE.Mesh(condGeo, condMat);
+  cond.position.set(4, -0.8, 3.5);
+  scene.add(cond);
+  toDispose.push(condGeo, condMat);
+
+  // Condenser tubes
+  for (let i = 0; i < 6; i++) {
+    const tGeo = new THREE.CylinderGeometry(0.09, 0.09, 2.3, 8);
+    const tMat = stdMat(0x60a5fa);
+    const t    = new THREE.Mesh(tGeo, tMat);
+    t.rotation.z = Math.PI / 2;
+    t.position.set(2.5 + i * 0.5, -0.8, 3.5);
+    scene.add(t);
+    toDispose.push(tGeo, tMat);
+  }
+
+  // ── Pump (left-front) ─────────────────────────────────
+  const pumpGeo = new THREE.CylinderGeometry(0.65, 0.65, 1.4, 16);
+  const pumpMat = stdMat(0x64748b, 0, 0, 0.4, 0.8);
+  const pump    = new THREE.Mesh(pumpGeo, pumpMat);
+  pump.position.set(-4, -0.7, 3.5);
+  scene.add(pump);
+  toDispose.push(pumpGeo, pumpMat);
+
+  const motorGeo = new THREE.BoxGeometry(0.9, 0.9, 0.9);
+  const motorMat = stdMat(0x374151);
+  const motor    = new THREE.Mesh(motorGeo, motorMat);
+  motor.position.set(-4, 0.5, 3.5);
+  scene.add(motor);
+  toDispose.push(motorGeo, motorMat);
+
+  // ── Labels ────────────────────────────────────────────
+  const eta = risultati?.["rendimento_%"] ?? 0;
+  const lblBoiler = makeLabel3d("CALDAIA", `${risultati?.calore_caldaia_kJkg ?? "—"} kJ/kg`, "#ef4444");
+  lblBoiler.position.set(-4, 3.5, -3.5);
+  scene.add(lblBoiler);
+
+  const lblTurb = makeLabel3d("TURBINA", `W = ${risultati?.lavoro_turbina_kJkg ?? "—"} kJ/kg`, "#60a5fa");
+  lblTurb.position.set(4.2, 3, -3.5);
+  scene.add(lblTurb);
+
+  const lblCond = makeLabel3d("CONDENSATORE", `Q = ${risultati?.calore_ceduto_kJkg ?? "—"} kJ/kg`, "#38bdf8");
+  lblCond.position.set(4, 1.2, 3.5);
+  scene.add(lblCond);
+
+  const lblPump = makeLabel3d("POMPA", `W = ${risultati?.lavoro_pompa_kJkg ?? "—"} kJ/kg`, "#94a3b8");
+  lblPump.position.set(-4, 1.5, 3.5);
+  scene.add(lblPump);
+
+  // ── Pipes ─────────────────────────────────────────────
+  // Hot steam: Boiler → Turbine
+  const steamPts = [
+    new THREE.Vector3(-2.8, 2.2, -3.5),
+    new THREE.Vector3(0, 3.5, -3.5),
+    new THREE.Vector3(2.7, 2.2, -3.5),
+  ];
+  const steamPipe = makePipe(scene, steamPts, 0.2, 0xff4400);
+  toDispose.push(steamPipe);
+
+  // Wet steam: Turbine → Condenser
+  const wetPts = [
+    new THREE.Vector3(4.2, -1.5, -2.8),
+    new THREE.Vector3(5, -1.2, 0),
+    new THREE.Vector3(4, -1.5, 2.4),
+  ];
+  const wetPipe = makePipe(scene, wetPts, 0.17, 0x7c3aed);
+  toDispose.push(wetPipe);
+
+  // Liquid: Condenser → Pump
+  const liqPts = [
+    new THREE.Vector3(2.3, -1.8, 3.5),
+    new THREE.Vector3(0, -2.1, 4),
+    new THREE.Vector3(-3.35, -1.4, 3.5),
+  ];
+  const liqPipe = makePipe(scene, liqPts, 0.13, 0x1d4ed8);
+  toDispose.push(liqPipe);
+
+  // Pressurized water: Pump → Boiler
+  const presPts = [
+    new THREE.Vector3(-4, 0.1, 2.8),
+    new THREE.Vector3(-5.5, 1, 0),
+    new THREE.Vector3(-4.8, 1.5, -2),
+    new THREE.Vector3(-2.8, 1, -3.5),
+  ];
+  const presPipe = makePipe(scene, presPts, 0.13, 0x2563eb);
+  toDispose.push(presPipe);
+
+  // ── Particles ─────────────────────────────────────────
+  const flowSpeed = 0.08 + (eta / 100) * 0.12;
+  const steamP = makeParticles(scene, steamPipe.curve, 10, 0xff6600, 0xfbbf24, 1);
+  const wetP   = makeParticles(scene, wetPipe.curve,   8,  0xa855f7, 0x3b82f6, 0.8);
+  const liqP   = makeParticles(scene, liqPipe.curve,   7,  0x3b82f6, 0x1e40af, 0.7);
+  const presP  = makeParticles(scene, presPipe.curve,  8,  0x1e40af, 0xff6600, 0.7);
+  const allP   = [steamP, wetP, liqP, presP];
+
+  const turbineSpeed = 1.5 + (eta / 100) * 3;
+
+  function animate() {
+    animId = requestAnimationFrame(animate);
+    const dt = clock.getDelta();
+    const t  = clock.getElapsedTime();
+
+    rotorGrp.rotation.x += dt * turbineSpeed;
+    boilerLight.intensity = 2.5 + Math.sin(t * 1.8) * 0.8;
+
+    allP.forEach(p => p.update(dt, flowSpeed));
+    controls.update();
+    renderer.render(scene, cam);
+  }
+  animate();
+
+  return {
+    cam, controls,
+    dispose() {
+      cancelAnimationFrame(animId);
+      window.removeEventListener('resize', onResize);
+      allP.forEach(p => p.dispose());
+      toDispose.forEach(x => x?.dispose?.());
+      renderer.dispose(); try { renderer.forceContextLoss(); } catch(_) {} controls.dispose();
+      container.innerHTML = '';
+    }
+  };
+}
+
+// ══════════════════════════════════════════════════════════════
+//  BRAYTON 3D SCENE
+// ══════════════════════════════════════════════════════════════
+
+function buildBraytonScene(container, risultati, colore) {
+  const { scene, cam, renderer, controls, onResize } = baseScene(container);
+  const clock = new THREE.Clock();
+  let animId  = null;
+  const toDispose = [];
+
+  cam.position.set(0, 7, 16);
+  cam.lookAt(0, 0, 0);
+
+  const stdMat = (c, e=0, ei=0, r=0.3, m=0.8) =>
+    new THREE.MeshStandardMaterial({ color:c, emissive:e, emissiveIntensity:ei, roughness:r, metalness:m });
+
+  // Shaft (horizontal, along X axis)
+  const shaftGeo = new THREE.CylinderGeometry(0.12, 0.12, 14, 8);
+  const shaftMat = stdMat(0xf59e0b, 0, 0, 0.1, 0.95);
+  const shaftMesh = new THREE.Mesh(shaftGeo, shaftMat);
+  shaftMesh.rotation.z = Math.PI / 2;
+  shaftMesh.position.set(0, 0, 0);
+  scene.add(shaftMesh);
+  toDispose.push(shaftGeo, shaftMat);
+
+  // ── Air intake (left) ─────────────────────────────────
+  const intakeGeo = new THREE.CylinderGeometry(1.4, 1.0, 1.5, 16, 1, true);
+  const intakeMat = stdMat(0x334155, 0, 0, 0.5, 0.6);
+  const intake    = new THREE.Mesh(intakeGeo, intakeMat);
+  intake.rotation.z = Math.PI / 2;
+  intake.position.set(-6, 0, 0);
+  scene.add(intake);
+  toDispose.push(intakeGeo, intakeMat);
+
+  // ── Compressor ────────────────────────────────────────
+  const compGeo = new THREE.CylinderGeometry(1.0, 1.5, 3, 18);
+  const compMat = stdMat(0x475569, 0x1e293b, 0.05, 0.2, 0.9);
+  const comp    = new THREE.Mesh(compGeo, compMat);
+  comp.rotation.z = Math.PI / 2;
+  comp.position.set(-3.5, 0, 0);
+  scene.add(comp);
+  toDispose.push(compGeo, compMat);
+
+  // Compressor rotor
+  const compRotor = new THREE.Group();
+  compRotor.position.set(-3.5, 0, 0);
+  scene.add(compRotor);
+
+  for (let i = 0; i < 12; i++) {
+    const a   = (i / 12) * Math.PI * 2;
+    const bGeo = new THREE.BoxGeometry(0.06, 0.9, 0.18);
+    const bMat = stdMat(0x93c5fd, 0x3b82f6, 0.15);
+    const b   = new THREE.Mesh(bGeo, bMat);
+    b.position.set(0, Math.cos(a) * 0.55, Math.sin(a) * 0.55);
+    b.rotation.x = a;
+    compRotor.add(b);
+    toDispose.push(bGeo, bMat);
+  }
+
+  // ── Combustion chamber ────────────────────────────────
+  const combGeo = new THREE.CylinderGeometry(1.3, 1.3, 3.5, 20);
+  const combMat = stdMat(0x7f1d1d, 0xb91c1c, 0.5, 0.5, 0.4);
+  const comb    = new THREE.Mesh(combGeo, combMat);
+  comb.rotation.z = Math.PI / 2;
+  comb.position.set(0, 0, 0);
+  scene.add(comb);
+  toDispose.push(combGeo, combMat);
+
+  // Combustion light
+  const combLight = new THREE.PointLight(0xff6600, 4, 8);
+  combLight.position.set(0, 0, 0);
+  scene.add(combLight);
+
+  // Combustion window (orange ring)
+  const wGeo = new THREE.TorusGeometry(1.1, 0.12, 10, 24);
+  const wMat = stdMat(0xfbbf24, 0xf59e0b, 1, 0.1, 0.3);
+  for (let i = -1; i <= 1; i++) {
+    const w = new THREE.Mesh(wGeo, wMat);
+    w.rotation.y = Math.PI / 2;
+    w.position.set(i * 1.1, 0, 0);
+    scene.add(w);
+  }
+  toDispose.push(wGeo, wMat);
+
+  // ── Turbine ───────────────────────────────────────────
+  const turbGeo = new THREE.CylinderGeometry(1.5, 1.1, 3, 18);
+  const turbMat = stdMat(0x334155, 0x1e3a8a, 0.08, 0.2, 0.9);
+  const turb    = new THREE.Mesh(turbGeo, turbMat);
+  turb.rotation.z = Math.PI / 2;
+  turb.position.set(3.5, 0, 0);
+  scene.add(turb);
+  toDispose.push(turbGeo, turbMat);
+
+  const turbRotor = new THREE.Group();
+  turbRotor.position.set(3.5, 0, 0);
+  scene.add(turbRotor);
+
+  for (let i = 0; i < 14; i++) {
+    const a   = (i / 14) * Math.PI * 2;
+    const bGeo = new THREE.BoxGeometry(0.06, 1.0, 0.2);
+    const bMat = stdMat(0x60a5fa, 0x3b82f6, 0.2);
+    const b   = new THREE.Mesh(bGeo, bMat);
+    b.position.set(0, Math.cos(a) * 0.65, Math.sin(a) * 0.65);
+    b.rotation.x = a;
+    turbRotor.add(b);
+    toDispose.push(bGeo, bMat);
+  }
+
+  // Generator
+  const genGeo = new THREE.CylinderGeometry(0.9, 0.9, 2, 16);
+  const genMat = stdMat(0x1e293b, 0, 0, 0.4, 0.8);
+  const gen    = new THREE.Mesh(genGeo, genMat);
+  gen.rotation.z = Math.PI / 2;
+  gen.position.set(6.2, 0, 0);
+  scene.add(gen);
+  toDispose.push(genGeo, genMat);
+
+  // ── Exhaust ───────────────────────────────────────────
+  const exGeo = new THREE.CylinderGeometry(0.8, 1.1, 1.5, 14, 1, true);
+  const exMat = stdMat(0x374151, 0, 0, 0.6, 0.5);
+  const ex    = new THREE.Mesh(exGeo, exMat);
+  ex.rotation.z = Math.PI / 2;
+  ex.position.set(5.5, 0, 0);
+  scene.add(ex);
+  toDispose.push(exGeo, exMat);
+
+  // ── Labels ────────────────────────────────────────────
+  const eta = risultati?.["rendimento_%"] ?? 0;
+  const lComp = makeLabel3d("COMPRESSORE", `rc = ${risultati?.parametri?.rapporto_compressione ?? "—"}`, "#93c5fd");
+  lComp.position.set(-3.5, 3, 0);
+  scene.add(lComp);
+
+  const lComb = makeLabel3d("COMBUSTIONE", `T = ${risultati?.parametri?.T_max_C ?? "—"}°C`, "#fbbf24");
+  lComb.position.set(0, 4.9, 0);
+  scene.add(lComb);
+
+  const lTurb = makeLabel3d("TURBINA", `η = ${eta}%`, "#60a5fa");
+  lTurb.position.set(3.5, 3, 0);
+  scene.add(lTurb);
+
+  // ── Duct pipes ────────────────────────────────────────
+  const duct1 = makePipe(scene, [
+    new THREE.Vector3(-5, 0, 0),
+    new THREE.Vector3(-5, 0, 0),
+  ], 0.98, 0x475569, 0.5);
+
+  // Air flow particles: intake → compressor → comb → turbine → exhaust
+  const airPath = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-8, 0, 0),
+    new THREE.Vector3(-5, 0, 0),
+    new THREE.Vector3(-2, 0, 0),
+    new THREE.Vector3(0,  0, 0),
+    new THREE.Vector3(2,  0, 0),
+    new THREE.Vector3(5,  0, 0),
+    new THREE.Vector3(7.5, 0, 0),
+  ]);
+  const airP = makeParticles(scene, airPath, 20, 0x93c5fd, 0xff6600, 0.12);
+
+  // Exhaust particles going up
+  const exPath = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(5.5, 0.7, 0),
+    new THREE.Vector3(5.5, 2, 0),
+    new THREE.Vector3(5.5, 3.5, 0),
+    new THREE.Vector3(5.5, 5, 0),
+  ]);
+  const exP = makeParticles(scene, exPath, 8, 0xfbbf24, 0x475569, 0.15);
+  const allP = [airP, exP];
+
+  const omega = 2 + (eta / 100) * 4;
+
+  function animate() {
+    animId = requestAnimationFrame(animate);
+    const dt = clock.getDelta();
+    const t  = clock.getElapsedTime();
+
+    compRotor.rotation.x += dt * omega;
+    turbRotor.rotation.x -= dt * omega;
+
+    combLight.intensity = 3 + Math.sin(t * 3) * 1;
+    comb.material.emissiveIntensity = 0.4 + Math.sin(t * 2.5) * 0.15;
+
+    allP.forEach(p => p.update(dt, 1));
+    controls.update();
+    renderer.render(scene, cam);
+  }
+  animate();
+
+  return {
+    cam, controls,
+    dispose() {
+      cancelAnimationFrame(animId);
+      window.removeEventListener('resize', onResize);
+      allP.forEach(p => p.dispose());
+      toDispose.forEach(x => x?.dispose?.());
+      renderer.dispose(); try { renderer.forceContextLoss(); } catch(_) {} controls.dispose();
+      container.innerHTML = '';
+    }
+  };
+}
+
+// ══════════════════════════════════════════════════════════════
+//  PISTON (OTTO / DIESEL) 3D SCENE
+// ══════════════════════════════════════════════════════════════
+
+function buildPistonScene(container, risultati, cicloId) {
+  const { scene, cam, renderer, controls, onResize } = baseScene(container);
+  const clock = new THREE.Clock();
+  let animId  = null;
+  const toDispose = [];
+
+  cam.position.set(4.5, 4, 9);
+  cam.lookAt(0, 1, 0);
+  controls.target.set(0, 1, 0);
+
+  const isDiesel = cicloId === 'diesel';
+  const eta = isDiesel
+    ? (risultati?.["rendimento_reale_%"] ?? 50)
+    : (risultati?.["rendimento_reale_%"] ?? 35);
+
+  const stdMat = (c, e=0, ei=0, r=0.3, m=0.8) =>
+    new THREE.MeshStandardMaterial({ color:c, emissive:e, emissiveIntensity:ei, roughness:r, metalness:m });
+
+  const r  = 0.75;  // crank radius
+  const L  = 2.6;   // connecting rod length
+  const B  = 0.85;  // bore (cylinder radius)
+  const crankY = -1.8;
+
+  // ── Cylinder block ────────────────────────────────────
+  const blockGeo = new THREE.BoxGeometry(B*3.5, 2.5, B*3.5);
+  const blockMat = stdMat(0x1e293b, 0, 0, 0.4, 0.8);
+  const block    = new THREE.Mesh(blockGeo, blockMat);
+  block.position.set(0, crankY - 1.4, 0);
+  scene.add(block);
+  toDispose.push(blockGeo, blockMat);
+
+  // Cylinder bore (transparent)
+  const boreGeo = new THREE.CylinderGeometry(B, B, 4.5, 24, 1, true);
+  const boreMat = new THREE.MeshStandardMaterial({
+    color: 0x64748b, transparent: true, opacity: 0.22,
+    roughness: 0.1, metalness: 0.9, side: THREE.DoubleSide,
+  });
+  const bore = new THREE.Mesh(boreGeo, boreMat);
+  bore.position.set(0, crankY + L - 0.25, 0);
+  scene.add(bore);
+  toDispose.push(boreGeo, boreMat);
+
+  // Bore outer walls
+  const outerGeo = new THREE.CylinderGeometry(B + 0.18, B + 0.18, 4.5, 24, 1, true);
+  const outerMat = stdMat(0x334155, 0, 0, 0.35, 0.85);
+  const outer    = new THREE.Mesh(outerGeo, outerMat);
+  outer.position.copy(bore.position);
+  scene.add(outer);
+  toDispose.push(outerGeo, outerMat);
+
+  // Cylinder head
+  const headGeo = new THREE.CylinderGeometry(B + 0.18, B + 0.18, 0.35, 24);
+  const headMat = stdMat(0x475569, 0, 0, 0.3, 0.9);
+  const head    = new THREE.Mesh(headGeo, headMat);
+  head.position.set(0, crankY + L + 2 + 0.17, 0);
+  scene.add(head);
+  toDispose.push(headGeo, headMat);
+
+  // Valves
+  const valveGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.55, 10);
+  const intakeValveMat = stdMat(0x3b82f6, 0, 0, 0.2, 0.9);
+  const exhValveMat   = stdMat(0xef4444, 0, 0, 0.2, 0.9);
+
+  const intakeValve = new THREE.Mesh(valveGeo, intakeValveMat);
+  intakeValve.position.set(-0.35, head.position.y + 0.2, 0);
+  scene.add(intakeValve);
+  toDispose.push(valveGeo, intakeValveMat, exhValveMat);
+
+  const exhValve = new THREE.Mesh(valveGeo, exhValveMat);
+  exhValve.position.set(0.35, head.position.y + 0.2, 0);
+  scene.add(exhValve);
+
+  // ── Piston ────────────────────────────────────────────
+  const pisGeo = new THREE.CylinderGeometry(B * 0.93, B * 0.93, 0.6, 22);
+  const pisMat = stdMat(0x94a3b8, 0, 0, 0.15, 0.95);
+  const piston = new THREE.Mesh(pisGeo, pisMat);
+  scene.add(piston);
+  toDispose.push(pisGeo, pisMat);
+
+  // Piston rings (decorative)
+  for (let i = 0; i < 3; i++) {
+    const rGeo = new THREE.TorusGeometry(B * 0.93, 0.04, 6, 22);
+    const rMat = stdMat(0x64748b, 0, 0, 0.1, 0.95);
+    const ring = new THREE.Mesh(rGeo, rMat);
+    ring.position.y = -0.1 + i * 0.18;
+    piston.add(ring);
+    toDispose.push(rGeo, rMat);
+  }
+
+  // ── Connecting rod ────────────────────────────────────
+  const conrodGeo = new THREE.BoxGeometry(0.13, 1, 0.13);
+  const conrodMat = stdMat(0xf59e0b, 0, 0, 0.2, 0.9);
+  const conrod    = new THREE.Mesh(conrodGeo, conrodMat);
+  scene.add(conrod);
+  toDispose.push(conrodGeo, conrodMat);
+
+  // ── Crankshaft ────────────────────────────────────────
+  const crankGrp = new THREE.Group();
+  crankGrp.position.set(0, crankY, 0);
+  scene.add(crankGrp);
+
+  const discGeo = new THREE.CylinderGeometry(r + 0.25, r + 0.25, 0.22, 20);
+  const discMat = stdMat(0xdc2626, 0, 0, 0.2, 0.95);
+  const crankDisc = new THREE.Mesh(discGeo, discMat);
+  crankDisc.rotation.x = Math.PI / 2;
+  crankGrp.add(crankDisc);
+  toDispose.push(discGeo, discMat);
+
+  // Counterweight
+  const cwGeo = new THREE.BoxGeometry(0.5, 0.35, 0.22);
+  const cwMat = stdMat(0x991b1b);
+  const cw    = new THREE.Mesh(cwGeo, cwMat);
+  cw.position.set(0, -(r + 0.1), 0);
+  crankGrp.add(cw);
+  toDispose.push(cwGeo, cwMat);
+
+  // Crank journal (shaft ends)
+  const jGeo = new THREE.CylinderGeometry(0.16, 0.16, 4.5, 10);
+  const jMat = stdMat(0xb45309, 0, 0, 0.1, 0.98);
+  const journal = new THREE.Mesh(jGeo, jMat);
+  journal.rotation.z = Math.PI / 2;
+  crankGrp.add(journal);
+  toDispose.push(jGeo, jMat);
+
+  // Crank pin (offset)
+  const cpGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.5, 10);
+  const cpMat = stdMat(0xfbbf24, 0, 0, 0.1, 0.98);
+  const crankPin = new THREE.Mesh(cpGeo, cpMat);
+  crankPin.rotation.x = Math.PI / 2;
+  crankGrp.add(crankPin);
+  toDispose.push(cpGeo, cpMat);
+
+  // ── Combustion light ──────────────────────────────────
+  const combLight = new THREE.PointLight(0xff4400, 0, 5);
+  combLight.position.set(0, head.position.y - 0.3, 0);
+  scene.add(combLight);
+
+  // ── Phase label sprites ───────────────────────────────
+  const phaseLabels = [
+    makeLabel3d("ASPIRAZIONE",  isDiesel?"aria":"aria+carb.", "#3b82f6"),
+    makeLabel3d("COMPRESSIONE", isDiesel?"alta densità":"mix compresso",  "#f59e0b"),
+    makeLabel3d(isDiesel?"INIEZIONE + COMBUSTIONE":"COMBUSTIONE", "↑ pressione", "#ef4444"),
+    makeLabel3d("SCARICO",      "gas esausti", "#94a3b8"),
+  ];
+  phaseLabels.forEach(lbl => {
+    lbl.position.set(4.4, 3, 0);
+    lbl.visible = false;
+    scene.add(lbl);
+  });
+
+  let lastPhase = -1;
+
+  // ── Additional labels ────────────────────────────────
+  const lblEta = makeLabel3d(`η = ${eta.toFixed(1)}%`, isDiesel?"ciclo Diesel":"ciclo Otto", "#e2e8f0");
+  lblEta.position.set(-4.2, 5, 0);
+  scene.add(lblEta);
+
+  const rc = risultati?.parametri?.rapporto_compressione ?? "—";
+  const lblRc = makeLabel3d(`rc = ${rc}`, "rapporto compressione", "#94a3b8");
+  lblRc.position.set(-4.2, 3.1, 0);
+  scene.add(lblRc);
+
+  // Speed
+  const omega = (1 + (eta / 100) * 2.5) * (isDiesel ? 0.8 : 1); // Diesel runs slower
+
+  function animate() {
+    animId = requestAnimationFrame(animate);
+    const dt = clock.getDelta();
+    const t  = clock.getElapsedTime();
+
+    const crankAngle  = t * omega;
+    const cycleAngle  = crankAngle % (4 * Math.PI);
+    const strokePhase = Math.floor(cycleAngle / Math.PI) % 4; // 0-3
+
+    // Piston position (exact slider-crank formula)
+    const pistonY = crankY + L * Math.sqrt(1 - Math.pow(r * Math.sin(crankAngle) / L, 2)) + r * Math.cos(crankAngle);
+    piston.position.set(0, pistonY, 0);
+
+    // Crankpin world position
+    crankPin.position.set(r * Math.sin(crankAngle), r * Math.cos(crankAngle), 0);
+    crankDisc.rotation.y = crankAngle;
+
+    // Connecting rod (scale + rotate between crankpin and piston)
+    const cpWorldX = r * Math.sin(crankAngle);
+    const cpWorldY = crankY + r * Math.cos(crankAngle);
+    const ppWorldY = pistonY - 0.3;
+    const dx = 0 - cpWorldX;
+    const dy = ppWorldY - cpWorldY;
+    const conLen = Math.sqrt(dx*dx + dy*dy);
+    conrod.scale.y   = conLen;
+    conrod.position.set((cpWorldX + 0) / 2, (cpWorldY + ppWorldY) / 2, 0);
+    conrod.rotation.z = Math.atan2(-dx, dy);
+
+    // Valve animation (simplified: intake valve goes down during intake, exhaust valve during exhaust)
+    intakeValve.position.y = head.position.y + 0.2 + (strokePhase === 0 ? -0.18 : 0);
+    exhValve.position.y    = head.position.y + 0.2 + (strokePhase === 3 ? -0.18 : 0);
+
+    // Combustion effect (power stroke: phase 2)
+    if (strokePhase === 2) {
+      const frac = 1 - (cycleAngle - 2*Math.PI) / Math.PI;
+      combLight.intensity = frac * 5;
+      piston.material.emissive.setHex(0xff2200);
+      piston.material.emissiveIntensity = frac * 0.3;
+    } else {
+      combLight.intensity = 0;
+      piston.material.emissiveIntensity = 0;
+    }
+
+    // Phase labels
+    if (strokePhase !== lastPhase) {
+      phaseLabels.forEach((l, i) => l.visible = i === strokePhase);
+      lastPhase = strokePhase;
+    }
+
+    controls.update();
+    renderer.render(scene, cam);
+  }
+  animate();
+
+  return {
+    cam, controls,
+    dispose() {
+      cancelAnimationFrame(animId);
+      window.removeEventListener('resize', onResize);
+      toDispose.forEach(x => x?.dispose?.());
+      renderer.dispose(); try { renderer.forceContextLoss(); } catch(_) {} controls.dispose();
+      container.innerHTML = '';
+    }
+  };
+}
+</script>
+
+<!-- ══════════════════════════════════════════════════════════
+     REACT APP
+     ══════════════════════════════════════════════════════════ -->
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+const BASE = "http://localhost:8000";
+
+const DIAGRAMMA_ENDPOINT = {
+  rankine:"/diagramma/rankine", rankine_reheat:"/diagramma/rankine",
+  rankine_rig:"/diagramma/rankine",
+  brayton:"/diagramma/brayton", brayton_rig:"/diagramma/brayton", brayton_comb:"/diagramma/brayton",
+  otto:"/diagramma/otto",
+  diesel:"/diagramma/diesel",
+};
+const DIAGRAMMA_CAMPI = {
+  rankine:["P_caldaia_bar","T_vapore_C","P_condensatore_bar","eta_turbina","eta_pompa"],
+  rankine_reheat:["P_caldaia_bar","T_vapore_C","P_condensatore_bar","eta_turbina"],
+  rankine_rig:["P_caldaia_bar","T_vapore_C","P_condensatore_bar","eta_turbina"],
+  brayton:["T_ingresso_C","T_max_C","rapporto_compressione","eta_compressore","eta_turbina"],
+  brayton_rig:["T_ingresso_C","T_max_C","rapporto_compressione","eta_compressore","eta_turbina"],
+  brayton_comb:["T_ingresso_C","T_max_C","rapporto_compressione","eta_compressore","eta_turbina"],
+  otto:["T_ingresso_C","P_ingresso_bar","rapporto_compressione","T_max_C"],
+  diesel:["T_ingresso_C","P_ingresso_bar","rapporto_compressione","T_max_C"],
+};
+const ETA_KEYS = {
+  rankine:"rendimento_%", rankine_reheat:"rendimento_%", rankine_rig:"rendimento_%",
+  brayton:"rendimento_%", brayton_rig:"rendimento_%",
+  brayton_comb:"rendimento_%", otto:"rendimento_reale_%", diesel:"rendimento_reale_%",
+};
+
+const CICLI = {
+  rankine:{label:"Base",gruppo:"Rankine",colore:"#3b82f6",endpoint:"/simula/rankine",campi:[
+    {key:"P_caldaia_bar",label:"Pressione caldaia",unita:"bar",default:50,min:10,max:300,step:5},
+    {key:"T_vapore_C",label:"Temperatura vapore",unita:"°C",default:400,min:200,max:600,step:10},
+    {key:"P_condensatore_bar",label:"Pressione condensatore",unita:"bar",default:0.1,min:0.01,max:1,step:0.01},
+    {key:"eta_turbina",label:"Rendimento turbina",unita:"",default:0.85,min:0.5,max:0.99,step:0.01},
+    {key:"eta_pompa",label:"Rendimento pompa",unita:"",default:0.80,min:0.5,max:0.99,step:0.01},
+  ]},
+  rankine_reheat:{label:"+ Reheat",gruppo:"Rankine",colore:"#06b6d4",endpoint:"/simula/rankine/reheat",campi:[
+    {key:"P_caldaia_bar",label:"Pressione caldaia",unita:"bar",default:120,min:50,max:300,step:5},
+    {key:"T_vapore_C",label:"T vapore HP",unita:"°C",default:540,min:300,max:650,step:10},
+    {key:"P_reheat_bar",label:"Pressione reheat",unita:"bar",default:20,min:5,max:80,step:1},
+    {key:"T_reheat_C",label:"T dopo reheat",unita:"°C",default:540,min:300,max:650,step:10},
+    {key:"P_condensatore_bar",label:"Pressione condensatore",unita:"bar",default:0.05,min:0.01,max:0.5,step:0.01},
+    {key:"eta_turbina",label:"Rendimento turbine",unita:"",default:0.87,min:0.5,max:0.99,step:0.01},
+  ]},
+  rankine_rig:{label:"+ Rigeneratore",gruppo:"Rankine",colore:"#8b5cf6",endpoint:"/simula/rankine/rigenerativo",campi:[
+    {key:"P_caldaia_bar",label:"Pressione caldaia",unita:"bar",default:80,min:20,max:300,step:5},
+    {key:"T_vapore_C",label:"Temperatura vapore",unita:"°C",default:450,min:200,max:600,step:10},
+    {key:"P_estrazione_bar",label:"Pressione estrazione FWH",unita:"bar",default:5,min:1,max:50,step:0.5},
+    {key:"P_condensatore_bar",label:"Pressione condensatore",unita:"bar",default:0.08,min:0.01,max:0.5,step:0.01},
+    {key:"eta_turbina",label:"Rendimento turbine",unita:"",default:0.85,min:0.5,max:0.99,step:0.01},
+  ]},
+  brayton:{label:"Base",gruppo:"Brayton",colore:"#f59e0b",endpoint:"/simula/brayton",campi:[
+    {key:"T_ingresso_C",label:"T ingresso",unita:"°C",default:25,min:-20,max:50,step:1},
+    {key:"T_max_C",label:"T massima ciclo",unita:"°C",default:1200,min:800,max:1600,step:50},
+    {key:"rapporto_compressione",label:"Rapporto compressione",unita:"",default:10,min:3,max:40,step:1},
+    {key:"eta_compressore",label:"Rendimento compressore",unita:"",default:0.85,min:0.5,max:0.99,step:0.01},
+    {key:"eta_turbina",label:"Rendimento turbina",unita:"",default:0.88,min:0.5,max:0.99,step:0.01},
+  ]},
+  brayton_rig:{label:"+ Rigeneratore",gruppo:"Brayton",colore:"#ef4444",endpoint:"/simula/brayton/rigenerativo",campi:[
+    {key:"T_ingresso_C",label:"T ingresso",unita:"°C",default:25,min:-20,max:50,step:1},
+    {key:"T_max_C",label:"T massima ciclo",unita:"°C",default:1200,min:800,max:1600,step:50},
+    {key:"rapporto_compressione",label:"Rapporto compressione",unita:"",default:10,min:3,max:40,step:1},
+    {key:"eta_compressore",label:"Rendimento compressore",unita:"",default:0.85,min:0.5,max:0.99,step:0.01},
+    {key:"eta_turbina",label:"Rendimento turbina",unita:"",default:0.88,min:0.5,max:0.99,step:0.01},
+    {key:"efficienza_rigeneratore",label:"Efficienza rigeneratore",unita:"",default:0.80,min:0,max:0.99,step:0.01},
+  ]},
+  brayton_comb:{label:"Combinato",gruppo:"Brayton",colore:"#dc2626",endpoint:"/simula/brayton/combinato",campi:[
+    {key:"T_ingresso_C",label:"T ingresso",unita:"°C",default:25,min:-20,max:50,step:1},
+    {key:"T_max_C",label:"T massima ciclo",unita:"°C",default:1300,min:900,max:1600,step:50},
+    {key:"rapporto_compressione",label:"Rapporto compressione",unita:"",default:16,min:4,max:40,step:1},
+    {key:"eta_compressore",label:"Rendimento compressori",unita:"",default:0.87,min:0.5,max:0.99,step:0.01},
+    {key:"eta_turbina",label:"Rendimento turbine",unita:"",default:0.89,min:0.5,max:0.99,step:0.01},
+    {key:"efficienza_rigeneratore",label:"Efficienza rigeneratore",unita:"",default:0.85,min:0,max:0.99,step:0.01},
+  ]},
+  otto:{label:"Base",gruppo:"Otto",colore:"#10b981",endpoint:"/simula/otto",campi:[
+    {key:"T_ingresso_C",label:"T ingresso",unita:"°C",default:25,min:-10,max:50,step:1},
+    {key:"rapporto_compressione",label:"Rapporto compressione",unita:"",default:10,min:6,max:15,step:0.5},
+    {key:"T_max_C",label:"T post-combustione",unita:"°C",default:2000,min:1500,max:2500,step:50},
+    {key:"eta_meccanico",label:"Rendimento meccanico",unita:"",default:0.90,min:0.5,max:0.99,step:0.01},
+  ]},
+  diesel:{label:"Base",gruppo:"Diesel",colore:"#7c3aed",endpoint:"/simula/diesel",campi:[
+    {key:"T_ingresso_C",label:"T ingresso",unita:"°C",default:25,min:-10,max:50,step:1},
+    {key:"rapporto_compressione",label:"Rapporto compressione",unita:"",default:18,min:12,max:24,step:0.5},
+    {key:"T_max_C",label:"T post-combustione",unita:"°C",default:1500,min:1000,max:2000,step:50},
+    {key:"eta_meccanico",label:"Rendimento meccanico",unita:"",default:0.90,min:0.5,max:0.99,step:0.01},
+  ]},
+};
+
+const GRUPPI_COLORI = { Rankine:"#3b82f6", Brayton:"#f59e0b", Otto:"#10b981", Diesel:"#7c3aed" };
+
+// ══════════════════════════════════════════════════════════
+//  SPIEGAZIONI DIDATTICHE — una scheda per ogni ciclo
+//  proc = indice della trasformazione nel diagramma T-s (0:1→2, 1:2→3, 2:3→4, 3:4→1)
+//         null = trasformazione non disegnata nel diagramma
+// ══════════════════════════════════════════════════════════
+const FASE_COLORI = ["#94a3b8", "#ef4444", "#3b82f6", "#06b6d4"];
+const FASE_EXTRA  = "#a855f7";
+
+const SPIEGAZIONI = {
+  rankine: {
+    breve: "Ciclo a vapore delle centrali termoelettriche",
+    sintesi: "È il ciclo delle centrali termoelettriche a vapore. L'acqua liquida viene pompata ad alta pressione, trasformata in vapore surriscaldato in caldaia, espansa in turbina per produrre lavoro e infine ricondensata. Siccome il fluido viene compresso allo stato liquido (quasi incomprimibile), il lavoro della pompa è minuscolo rispetto a quello della turbina: è questo il grande vantaggio del ciclo a vapore.",
+    dove: "Centrali a carbone, a biomassa, nucleari, solare termodinamico, sezione a vapore dei cicli combinati.",
+    formula: "η = (w_turbina − w_pompa) / q_caldaia = 1 − q_ceduto / q_caldaia",
+    fasi: [
+      { da: "1→2", nome: "Pompa", proc: 0, desc: "Il liquido saturo uscito dal condensatore viene portato alla pressione di caldaia. Compressione quasi adiabatica di un liquido: w ≈ v·ΔP, pochi kJ/kg." },
+      { da: "2→3", nome: "Caldaia", proc: 1, desc: "Riscaldamento a pressione costante: il liquido si scalda (economizzatore), evapora a temperatura costante (evaporatore) e viene surriscaldato (surriscaldatore)." },
+      { da: "3→4", nome: "Turbina", proc: 2, desc: "Il vapore si espande cedendo entalpia alle palette. Con η_turbina < 1 l'entropia cresce e il punto 4 finisce più a destra di quello isentropico." },
+      { da: "4→1", nome: "Condensatore", proc: 3, desc: "Il vapore umido cede calore all'acqua di raffreddamento a pressione (e temperatura) costante fino a tornare liquido saturo." },
+    ],
+    componenti: [
+      { nome: "Pompa di alimento", desc: "Porta l'acqua alla pressione di caldaia." },
+      { nome: "Generatore di vapore", desc: "Economizzatore + evaporatore + surriscaldatore: qui entra il calore del combustibile." },
+      { nome: "Turbina a vapore", desc: "Trasforma l'entalpia del vapore in lavoro all'albero (e quindi in elettricità con l'alternatore)." },
+      { nome: "Condensatore", desc: "Scambiatore raffreddato ad acqua di mare/fiume o torre evaporativa; mantiene il vuoto allo scarico turbina." },
+    ],
+    esperimenti: [
+      { testo: "Abbassa la pressione al condensatore a 0,05 bar", set: { P_condensatore_bar: 0.05 }, perche: "Il calore viene scaricato a ≈33 °C invece di ≈46 °C: la temperatura media di cessione scende e il rendimento sale. Il limite pratico è la temperatura dell'acqua di raffreddamento disponibile." },
+      { testo: "Alza la temperatura del vapore a 550 °C", set: { T_vapore_C: 550 }, perche: "Sale la temperatura media a cui entra il calore (ragionamento alla Carnot) → η aumenta. In più il vapore in uscita turbina è più secco: meno gocce che erodono le palette." },
+      { testo: "Alza la pressione in caldaia a 150 bar", set: { P_caldaia_bar: 150 }, perche: "L'evaporazione avviene a temperatura più alta, quindi η sale; però a parità di temperatura del vapore il titolo in uscita turbina peggiora. È proprio il problema che risolve il risurriscaldamento (vedi «+ Reheat»)." },
+      { testo: "Peggiora la turbina (η_t = 0,70)", set: { eta_turbina: 0.70 }, perche: "Le irreversibilità in turbina tolgono lavoro utile senza ridurre il calore in caldaia: il rendimento del ciclo cala quasi in proporzione." },
+    ],
+  },
+
+  rankine_reheat: {
+    breve: "Rankine con risurriscaldamento tra turbina HP e LP",
+    sintesi: "Il vapore si espande in una prima turbina di alta pressione (HP), torna in caldaia per essere risurriscaldato a pressione intermedia e poi completa l'espansione in una turbina di bassa pressione (LP). Così si possono usare pressioni di caldaia molto alte (più rendimento) senza che il vapore all'uscita della turbina diventi troppo umido.",
+    dove: "Praticamente tutte le grandi centrali a vapore moderne, spesso con uno o due risurriscaldamenti.",
+    formula: "η = (w_HP + w_LP − w_pompa) / (q_caldaia + q_reheat)",
+    notaDiagramma: "Il diagramma mostra il Rankine base con gli stessi parametri principali: la seconda espansione dopo il reheat non è ancora disegnata.",
+    fasi: [
+      { da: "1→2", nome: "Pompa", proc: 0, desc: "Il condensato viene portato alla pressione di caldaia." },
+      { da: "2→3", nome: "Caldaia", proc: 1, desc: "Riscaldamento, evaporazione e surriscaldamento fino a T vapore HP." },
+      { da: "3→4", nome: "Turbina HP", proc: 2, desc: "Prima espansione, solo fino alla pressione di reheat." },
+      { da: "4→5", nome: "Risurriscaldatore", proc: null, desc: "Il vapore torna in caldaia e viene riscaldato a pressione costante fino a T dopo reheat." },
+      { da: "5→6", nome: "Turbina LP", proc: 2, desc: "Seconda espansione fino al condensatore, partendo da un punto molto più a destra nel T-s: vapore più secco in uscita." },
+      { da: "6→1", nome: "Condensatore", proc: 3, desc: "Condensazione a pressione costante fino a liquido saturo." },
+    ],
+    componenti: [
+      { nome: "Pompa di alimento", desc: "Comprime l'acqua fino alla pressione di caldaia." },
+      { nome: "Caldaia con risurriscaldatore", desc: "Due sezioni: surriscaldatore (vapore HP) e risurriscaldatore (vapore che rientra dopo la turbina HP)." },
+      { nome: "Turbina HP", desc: "Piccola e robusta, lavora con vapore ad alta pressione." },
+      { nome: "Turbina LP", desc: "Grande, con palette lunghe: il vapore a bassa pressione occupa volumi enormi." },
+      { nome: "Condensatore", desc: "Scarica il calore residuo all'ambiente." },
+    ],
+    esperimenti: [
+      { testo: "Porta la pressione di reheat a 5 bar", set: { P_reheat_bar: 5 }, perche: "Reheat troppo basso: il calore aggiunto entra a temperatura media più bassa e il guadagno di η si riduce. Il vapore esce perfino surriscaldato dalla turbina LP, cioè si butta via calore al condensatore." },
+      { testo: "Trova la pressione di reheat ottimale", sweep: "P_reheat_bar", perche: "Lo sweep mostra che η ha un massimo a una pressione intermedia (con i valori di default intorno a 15–20 bar, circa un sesto della pressione in caldaia): più in basso si aggiunge calore a temperatura troppo bassa, più in alto il reheat porta poco beneficio." },
+      { testo: "Alza la pressione in caldaia a 250 bar", set: { P_caldaia_bar: 250 }, perche: "Sopra 221 bar l'acqua è supercritica: niente evaporazione a temperatura costante. Grazie al reheat il titolo in uscita resta accettabile — controlla «titolo uscita turbina LP» nei risultati." },
+    ],
+  },
+
+  rankine_rig: {
+    breve: "Rankine con spillamento e preriscaldatore a miscela",
+    sintesi: "Una parte del vapore (frazione y) viene spillata dalla turbina a pressione intermedia e mescolata con l'acqua di alimento in un preriscaldatore a miscela (degasatore / FWH aperto). L'acqua entra in caldaia già calda, quindi il calore del combustibile viene introdotto a temperatura media più alta e il rendimento sale, anche se ogni kg di vapore produce un po' meno lavoro.",
+    dove: "Tutte le centrali a vapore reali, con 6–8 spillamenti e preriscaldatori sia a miscela sia a superficie.",
+    formula: "y·h₆ + (1−y)·h₂ = h₃  (bilancio del FWH)\nη = [(h₅−h₆) + (1−y)(h₆−h₇) − w_pompe] / (h₅−h₄)",
+    notaDiagramma: "Il diagramma mostra il Rankine base: spillamento e miscelazione nel FWH non sono ancora disegnati.",
+    fasi: [
+      { da: "1→2", nome: "Pompa LP", proc: 0, desc: "Il condensato viene portato alla pressione di estrazione." },
+      { da: "2→3", nome: "Preriscaldatore (FWH)", proc: null, desc: "Il liquido si mescola con il vapore spillato e diventa liquido saturo alla pressione di estrazione." },
+      { da: "3→4", nome: "Pompa HP", proc: 0, desc: "Porta l'acqua preriscaldata alla pressione di caldaia." },
+      { da: "4→5", nome: "Caldaia", proc: 1, desc: "Parte da acqua già calda: serve meno calore." },
+      { da: "5→6/7", nome: "Turbina con spillamento", proc: 2, desc: "La frazione y esce a P estrazione e va al FWH; il resto (1−y) si espande fino al condensatore." },
+      { da: "7→1", nome: "Condensatore", proc: 3, desc: "Condensa solo la portata (1−y): meno calore buttato via." },
+    ],
+    componenti: [
+      { nome: "Pompa LP e pompa HP", desc: "Due pompe perché il FWH lavora a pressione intermedia." },
+      { nome: "Preriscaldatore a miscela (FWH aperto)", desc: "Mescola vapore e acqua; nella pratica fa anche da degasatore (toglie ossigeno e CO₂)." },
+      { nome: "Caldaia", desc: "Riceve acqua già preriscaldata." },
+      { nome: "Turbina con presa di spillamento", desc: "Un'apertura sul corpo turbina preleva vapore a pressione intermedia." },
+      { nome: "Condensatore", desc: "Più piccolo che nel ciclo base." },
+    ],
+    esperimenti: [
+      { testo: "Spilla a bassa pressione (1 bar)", set: { P_estrazione_bar: 1 }, perche: "Il vapore spillato è poco «pregiato» ma riscalda poco l'acqua: il guadagno di rendimento è piccolo." },
+      { testo: "Spilla ad alta pressione (30 bar)", set: { P_estrazione_bar: 30 }, perche: "L'acqua esce molto calda dal FWH, ma si spilla tanto vapore che avrebbe ancora potuto fare lavoro in turbina: anche qui il guadagno cala. Guarda come cambia la frazione y." },
+      { testo: "Trova la pressione di spillamento ottimale", sweep: "P_estrazione_bar", perche: "Il massimo di η sta a una pressione intermedia: con un solo FWH la temperatura di saturazione ottimale è circa a metà tra quella di caldaia e quella del condensatore." },
+    ],
+  },
+
+  brayton: {
+    breve: "Ciclo delle turbine a gas",
+    sintesi: "È il ciclo delle turbine a gas. L'aria viene compressa, scaldata bruciando combustibile a pressione costante ed espansa in turbina. Circa metà del lavoro della turbina serve solo a far girare il compressore (rapporto di back-work alto): quello che resta è il lavoro utile.",
+    dove: "Centrali turbogas, motori aeronautici (turbogetti e turbofan), gruppi di emergenza, sezione a gas dei cicli combinati.",
+    formula: "η = (w_turbina − w_compressore) / q_aggiunto\nideale: η = 1 − 1 / β^((γ−1)/γ)",
+    fasi: [
+      { da: "1→2", nome: "Compressore", proc: 0, desc: "L'aria ambiente viene compressa: la temperatura sale (≈350 °C con β = 10)." },
+      { da: "2→3", nome: "Combustore", proc: 1, desc: "Si brucia combustibile a pressione costante fino alla temperatura di ingresso turbina (TIT)." },
+      { da: "3→4", nome: "Turbina", proc: 2, desc: "I gas caldi si espandono fino alla pressione ambiente e producono lavoro." },
+      { da: "4→1", nome: "Scarico", proc: 3, desc: "I gas escono ancora caldi (≈550 °C): nel ciclo aperto vanno in atmosfera, nel modello ideale è una cessione di calore a pressione costante." },
+    ],
+    componenti: [
+      { nome: "Compressore assiale", desc: "Molti stadi di palette rotanti e fisse; assorbe gran parte del lavoro della turbina." },
+      { nome: "Camera di combustione", desc: "Brucia gas naturale o kerosene in eccesso d'aria." },
+      { nome: "Turbina a gas", desc: "Palette raffreddate internamente per reggere 1200–1500 °C." },
+      { nome: "Albero comune", desc: "Collega turbina, compressore e alternatore (o il fan, nei motori d'aereo)." },
+    ],
+    esperimenti: [
+      { testo: "Trova il rapporto di compressione ottimale", sweep: "rapporto_compressione", perche: "Con macchine reali η ha un massimo: oltre un certo β il lavoro in più del compressore non è ripagato. Il massimo si sposta verso β più alti se aumenti T_max." },
+      { testo: "Alza la T massima a 1500 °C", set: { T_max_C: 1500 }, perche: "Rendimento e lavoro specifico salgono: per questo le turbine moderne hanno palette raffreddate e rivestimenti ceramici." },
+      { testo: "Compressore scadente (η_c = 0,70)", set: { eta_compressore: 0.70 }, perche: "Siccome il compressore assorbe tanto lavoro, la sua efficienza pesa moltissimo: η crolla molto più che nel Rankine." },
+    ],
+  },
+
+  brayton_rig: {
+    breve: "Turbogas con recupero del calore di scarico",
+    sintesi: "I gas in uscita dalla turbina sono spesso più caldi dell'aria uscita dal compressore. Un rigeneratore (scambiatore gas-aria) usa quel calore per preriscaldare l'aria prima della combustione: a parità di lavoro serve meno combustibile.",
+    dove: "Microturbine, turbine industriali piccole e medie, turbine navali.",
+    formula: "ε = (T_x − T₂) / (T₄ − T₂)\nη = w_netto / [c_p·(T₃ − T_x)]",
+    notaDiagramma: "Il diagramma mostra il Brayton base: lo scambio interno nel rigeneratore non è ancora disegnato.",
+    fasi: [
+      { da: "1→2", nome: "Compressore", proc: 0, desc: "Compressione dell'aria ambiente." },
+      { da: "2→x", nome: "Rigeneratore (lato aria)", proc: null, desc: "L'aria compressa si preriscalda con i gas di scarico." },
+      { da: "x→3", nome: "Combustore", proc: 1, desc: "Serve meno combustibile perché l'aria parte già calda." },
+      { da: "3→4", nome: "Turbina", proc: 2, desc: "Espansione dei gas caldi." },
+      { da: "4→y", nome: "Rigeneratore (lato gas)", proc: null, desc: "I gas cedono calore all'aria compressa." },
+      { da: "y→1", nome: "Scarico", proc: 3, desc: "I gas escono più freddi che nel ciclo base." },
+    ],
+    componenti: [
+      { nome: "Compressore", desc: "Come nel ciclo base." },
+      { nome: "Rigeneratore", desc: "Scambiatore a superfici o rotativo; ε è la sua efficacia (0 = assente, 1 = ideale)." },
+      { nome: "Camera di combustione", desc: "Riceve aria preriscaldata." },
+      { nome: "Turbina", desc: "Come nel ciclo base: il lavoro netto non cambia." },
+    ],
+    esperimenti: [
+      { testo: "Rapporto di compressione a 25", set: { rapporto_compressione: 25 }, perche: "Ora l'aria compressa (T₂) è più calda dei gas di scarico (T₄): il rigeneratore non può più recuperare nulla e il modello lo disattiva (calore recuperato = 0). La rigenerazione conviene solo a bassi β." },
+      { testo: "Rigeneratore quasi ideale (ε = 0,95)", set: { efficienza_rigeneratore: 0.95 }, perche: "Più calore recuperato → meno combustibile → η sale, ma lo scambiatore diventerebbe enorme e costoso." },
+      { testo: "Sweep sul rapporto di compressione", sweep: "rapporto_compressione", perche: "Al contrario del ciclo base, qui η è massimo a β bassi e scende all'aumentare di β." },
+    ],
+  },
+
+  brayton_comb: {
+    breve: "Brayton con intercooling, reheat e rigeneratore",
+    sintesi: "Mette insieme tre miglioramenti: compressione in due stadi con raffreddamento intermedio (intercooling), espansione in due turbine con ricombustione intermedia (reheat) e rigeneratore. Compressione ed espansione diventano «a gradini», quasi isoterme: il ciclo si avvicina a quello ideale di Ericsson.",
+    dove: "Turbine a gas avanzate e studi di impianto ad alto rendimento (es. la LMS100 usa l'intercooling).",
+    formula: "β_stadio = √β  (ripartizione ottimale tra i due stadi)\nη = (w_turbine − w_compressori) / (q_cc1 + q_reheat)",
+    nota: "Qui «Combinato» indica la combinazione dei tre miglioramenti sul ciclo a gas, non il ciclo combinato gas-vapore (turbogas + Rankine a recupero) del corso di Sistemi Energetici.",
+    notaDiagramma: "Il diagramma mostra il Brayton base: intercooling, reheat e rigeneratore non sono ancora disegnati.",
+    fasi: [
+      { da: "1→2", nome: "Compressore LP", proc: 0, desc: "Primo stadio di compressione con β = √β_tot." },
+      { da: "2→2′", nome: "Intercooler", proc: null, desc: "L'aria viene raffreddata prima del secondo stadio: comprimere aria fredda costa meno lavoro." },
+      { da: "2′→3", nome: "Compressore HP", proc: 0, desc: "Secondo stadio di compressione." },
+      { da: "3→x", nome: "Rigeneratore", proc: null, desc: "Preriscalda l'aria compressa con i gas di scarico." },
+      { da: "x→4", nome: "Combustore 1", proc: 1, desc: "Prima combustione fino a T_max." },
+      { da: "4→5", nome: "Turbina HP", proc: 2, desc: "Prima espansione." },
+      { da: "5→5′", nome: "Reheat (combustore 2)", proc: 1, desc: "Si brucia altro combustibile per tornare a T_max." },
+      { da: "5′→6", nome: "Turbina LP", proc: 2, desc: "Seconda espansione fino alla pressione ambiente." },
+      { da: "6→y→1", nome: "Rigeneratore e scarico", proc: 3, desc: "I gas, caldissimi dopo il reheat, cedono calore e poi escono." },
+    ],
+    componenti: [
+      { nome: "Compressori LP e HP", desc: "Due stadi con rapporto √β ciascuno." },
+      { nome: "Intercooler", desc: "Scambiatore aria-acqua tra i due compressori." },
+      { nome: "Rigeneratore", desc: "Indispensabile: senza di lui intercooling e reheat peggiorano il rendimento." },
+      { nome: "Due camere di combustione", desc: "Combustore principale e ricombustore tra le turbine." },
+      { nome: "Turbine HP e LP", desc: "L'espansione avviene in due tempi." },
+    ],
+    esperimenti: [
+      { testo: "Togli il rigeneratore (ε = 0)", set: { efficienza_rigeneratore: 0 }, perche: "η crolla, sotto anche al Brayton base: intercooling e reheat aumentano il lavoro netto ma costringono a fornire calore partendo da temperature più basse. È il rigeneratore che li rende convenienti." },
+      { testo: "Rapporto di compressione a 30", set: { rapporto_compressione: 30 }, perche: "Aumentando β si riduce il margine tra T₆ e T₃ e il rigeneratore recupera meno: guarda la temperatura dopo il rigeneratore." },
+      { testo: "Sweep sull'efficienza del rigeneratore", sweep: "efficienza_rigeneratore", perche: "La curva mostra quanto il rendimento dipende quasi solo dal rigeneratore." },
+    ],
+  },
+
+  otto: {
+    breve: "Ciclo ideale dei motori a benzina",
+    sintesi: "È il ciclo ideale dei motori a benzina ad accensione comandata. Nel cilindro la miscela aria-benzina viene compressa dal pistone e accesa dalla candela vicino al punto morto superiore. La combustione è così rapida da poterla considerare a volume costante; poi i gas spingono giù il pistone (fase utile).",
+    dove: "Motori di auto a benzina, moto, piccoli generatori e attrezzi.",
+    formula: "η_ideale = 1 − 1 / r^(γ−1)\nη_reale = η_ideale · η_meccanico",
+    fasi: [
+      { da: "1→2", nome: "Compressione", proc: 0, desc: "Il pistone sale e comprime la miscela in modo (idealmente) isentropico." },
+      { da: "2→3", nome: "Combustione isocora", proc: 1, desc: "Scocca la scintilla: pressione e temperatura salgono di colpo a volume costante." },
+      { da: "3→4", nome: "Espansione", proc: 2, desc: "I gas caldi spingono il pistone verso il basso: è l'unica corsa che produce lavoro." },
+      { da: "4→1", nome: "Scarico isocoro", proc: 3, desc: "Si apre la valvola di scarico: il calore residuo viene ceduto. Aspirazione e scarico veri e propri sono corse di ricambio, fuori dal ciclo ideale." },
+    ],
+    componenti: [
+      { nome: "Cilindro e pistone", desc: "Il volume varia tra PMS e PMI: il loro rapporto è r." },
+      { nome: "Biella e albero motore", desc: "Trasformano il moto alterno in rotazione." },
+      { nome: "Valvole", desc: "Aspirazione e scarico, comandate dall'albero a camme." },
+      { nome: "Candela", desc: "Innesca la combustione nel momento giusto." },
+    ],
+    esperimenti: [
+      { testo: "Alza il rapporto di compressione a 12", set: { rapporto_compressione: 12 }, perche: "Nel ciclo Otto η dipende solo da r: più compressione, più rendimento. Nella realtà oltre r ≈ 11–13 la miscela si autoaccende prima della scintilla (detonazione, il «battito in testa»)." },
+      { testo: "Alza la T post-combustione a 2500 °C", set: { T_max_C: 2500 }, perche: "Sorpresa: il rendimento non cambia! Aumenta il lavoro per ciclo (più potenza), ma nel modello ideale η dipende solo da r." },
+      { testo: "Sweep sul rapporto di compressione", sweep: "rapporto_compressione", perche: "La curva cresce ma sempre meno: ogni punto di r in più rende meno del precedente." },
+    ],
+  },
+
+  diesel: {
+    breve: "Ciclo ideale dei motori ad accensione per compressione",
+    sintesi: "È il ciclo ideale dei motori ad accensione per compressione. Il cilindro comprime solo aria, molto più che in un motore a benzina (r ≈ 14–22). Il gasolio viene iniettato alla fine della compressione e si accende da solo a contatto con l'aria caldissima. La combustione prosegue mentre il pistone scende, per questo si modella a pressione costante.",
+    dove: "Auto e camion diesel, navi, locomotive, gruppi elettrogeni, macchine agricole.",
+    formula: "η = 1 − (1/r^(γ−1)) · (ρ^γ − 1) / [γ·(ρ − 1)]\nρ = V₃/V₂ (rapporto di cut-off)",
+    fasi: [
+      { da: "1→2", nome: "Compressione", proc: 0, desc: "Si comprime solo aria, fino a ≈650–700 °C: abbastanza per l'autoaccensione." },
+      { da: "2→3", nome: "Iniezione e combustione isobara", proc: 1, desc: "Il gasolio brucia mentre il pistone inizia a scendere: pressione circa costante fino a V₃." },
+      { da: "3→4", nome: "Espansione", proc: 2, desc: "Fase utile: i gas spingono il pistone." },
+      { da: "4→1", nome: "Scarico isocoro", proc: 3, desc: "Cessione del calore residuo." },
+    ],
+    componenti: [
+      { nome: "Cilindro e pistone", desc: "Più robusti che nel benzina: pressioni molto più alte." },
+      { nome: "Iniettore", desc: "Spruzza il gasolio ad altissima pressione (common rail)." },
+      { nome: "Turbocompressore", desc: "Quasi sempre presente: aumenta la massa d'aria aspirata." },
+      { nome: "Niente candela", desc: "L'accensione avviene solo per compressione." },
+    ],
+    esperimenti: [
+      { testo: "Alza il rapporto di compressione a 24", set: { rapporto_compressione: 24 }, perche: "Il Diesel può usare r molto alti perché comprime solo aria (niente detonazione): è per questo che consuma meno di un benzina." },
+      { testo: "Combustione più lunga: T_max 2000 °C", set: { T_max_C: 2000 }, perche: "A parità di r, bruciare di più a pressione costante aumenta il rapporto di cut-off ρ e il rendimento scende (ma il lavoro per ciclo sale). Guarda «rapporto cutoff»." },
+      { testo: "Confronta con un Otto a pari r", set: { rapporto_compressione: 12 }, perche: "Con r = 12 il Diesel ideale rende meno di un Otto con lo stesso r: il suo vantaggio nasce solo dal poter usare r più alti. Prova poi «Confronto cicli» in basso." },
+    ],
+  },
+};
+
+// ── Spiegazione dei singoli parametri (icona ⓘ) ──────────
+const PARAM_INFO = {
+  P_caldaia_bar: "Pressione a cui l'acqua evapora in caldaia. Più alta → evaporazione a temperatura più alta → più rendimento, ma vapore più umido in uscita turbina.",
+  T_vapore_C: "Temperatura del vapore surriscaldato all'ingresso turbina. Limitata dai materiali (≈540–620 °C).",
+  P_condensatore_bar: "Pressione nel condensatore (vuoto). Fissa la temperatura a cui si scarica il calore: più bassa → più rendimento.",
+  eta_turbina: "Rendimento isentropico: lavoro reale / lavoro ideale senza attriti.",
+  eta_pompa: "Rendimento isentropico della pompa. Pesa poco perché il lavoro di pompaggio è piccolo.",
+  P_reheat_bar: "Pressione a cui il vapore esce dalla turbina HP e torna in caldaia.",
+  T_reheat_C: "Temperatura raggiunta nel risurriscaldatore, di solito uguale a quella del vapore HP.",
+  P_estrazione_bar: "Pressione a cui viene spillato il vapore che alimenta il preriscaldatore.",
+  T_max_C: "Temperatura massima raggiunta dal fluido nel ciclo.",
+  eta_compressore: "Rendimento isentropico del compressore: nei cicli a gas pesa moltissimo.",
+  efficienza_rigeneratore: "Efficacia ε del rigeneratore: frazione del calore massimo recuperabile che viene davvero recuperata (0 = assente).",
+  T_ingresso_C: "Temperatura dell'aria aspirata (condizioni ambiente).",
+  rapporto_compressione: "Nei cicli a gas è il rapporto di pressione β = P₂/P₁; nei motori a pistoni è il rapporto volumetrico r = V_max/V_min.",
+  eta_meccanico: "Quota del lavoro indicato che arriva all'albero dopo attriti e organi ausiliari.",
+};
+const PARAM_INFO_CICLO = {
+  brayton: { T_max_C: "Temperatura di ingresso turbina (TIT). Le turbine moderne superano i 1400 °C grazie al raffreddamento delle palette." },
+  brayton_rig: { T_max_C: "Temperatura di ingresso turbina (TIT)." },
+  brayton_comb: { T_max_C: "Temperatura raggiunta in entrambe le camere di combustione." },
+  otto: { T_max_C: "Temperatura di picco dopo la combustione (punto 3)." },
+  diesel: { T_max_C: "Temperatura a fine combustione isobara (punto 3): fissa il rapporto di cut-off." },
+};
+const infoParam = (cicloId, key) => PARAM_INFO_CICLO[cicloId]?.[key] ?? PARAM_INFO[key];
+
+// ── Spiegazione delle voci dei risultati (tooltip) ───────
+const RIS_INFO = [
+  [/^rendimento_ideale/, "Rendimento del ciclo ideale, senza perdite meccaniche."],
+  [/^rendimento_reale/, "Rendimento ideale × rendimento meccanico."],
+  [/^rendimento/, "Lavoro netto / calore introdotto."],
+  [/^delta_vs/, "Punti di rendimento guadagnati rispetto al ciclo base con parametri analoghi."],
+  [/^lavoro_netto/, "Lavoro utile per kg di fluido: lavoro delle espansioni − lavoro delle compressioni."],
+  [/^lavoro_(turbina|turbine)/, "Lavoro prodotto dall'espansione in turbina."],
+  [/^lavoro_(pompa|pompe)/, "Lavoro assorbito per pompare il liquido."],
+  [/^lavoro_compressor/, "Lavoro assorbito dal compressore."],
+  [/^calore_(caldaia|aggiunto|sorgente|cc1)/, "Calore fornito dall'esterno (combustibile o sorgente)."],
+  [/^calore_reheat/, "Calore fornito nel risurriscaldamento / ricombustione."],
+  [/^calore_recuperato/, "Calore scambiato internamente o recuperato: non costa combustibile."],
+  [/^calore_(ceduto|scarico)/, "Calore scaricato all'ambiente."],
+  [/^titolo/, "Frazione di vapore nella miscela (1 = vapore saturo secco)."],
+  [/^frazione_estratta/, "Frazione y della portata spillata verso il preriscaldatore."],
+  [/^rapporto_cutoff/, "ρ = V₃/V₂: quanto dura la combustione a pressione costante."],
+  [/^T/, "Temperatura in un punto del ciclo."],
+];
+const infoRis = k => (RIS_INFO.find(([re]) => re.test(k)) || [, ""])[1];
+const formattaRis = (k, v) => (k.startsWith("titolo") && typeof v === "number" && v < 0) ? "vapore surriscaldato" : (typeof v === "boolean" ? (v ? "sì" : "no") : String(v));
+
+// ── Icona ⓘ con spiegazione ──────────────────────────────
+function InfoTip({ testo }) {
+  if (!testo) return null;
+  return (
+    <span className="infotip" tabIndex={0} aria-label={testo}>ⓘ
+      <span className="tip-pop" role="tooltip">{testo}</span>
+    </span>
+  );
+}
+
+// ── Scheda «Come funziona» ───────────────────────────────
+function SpiegazioneCard({ cicloId, faseAttiva, onHoverFase, onPinFase, fasePin, haDiagramma,
+                           onEsperimento, esperimento, eta, risultati, loading }) {
+  const sp = SPIEGAZIONI[cicloId];
+  const ciclo = CICLI[cicloId];
+  const [aperta, setAperta] = useState(true);
+  const [sez, setSez] = useState("panoramica");
+  if (!sp) return null;
+  const SEZ = [["panoramica","Panoramica"],["fasi","Fasi del ciclo"],["componenti","Componenti"],["prova","🧪 Prova tu"]];
+  return (
+    <div className="card spieg-card" style={{borderTop:`3px solid ${ciclo.colore}`}}>
+      <div className="spieg-head">
+        <div>
+          <div className="spieg-kicker" style={{color:ciclo.colore}}>Come funziona</div>
+          <div className="spieg-title">{ciclo.gruppo} — {ciclo.label}<span className="spieg-breve"> · {sp.breve}</span></div>
+        </div>
+        <button className={`toggle-pill${aperta?" on":""}`} onClick={()=>setAperta(v=>!v)}>{aperta?"Nascondi":"Mostra"}</button>
+      </div>
+      {aperta && (<>
+        <div className="sez-tabs" role="tablist">
+          {SEZ.map(([k,l])=>(
+            <button key={k} role="tab" aria-selected={sez===k} className={`sez-tab${sez===k?" on":""}`}
+              style={sez===k?{color:ciclo.colore,borderColor:ciclo.colore}:{}} onClick={()=>setSez(k)}>{l}</button>
+          ))}
+        </div>
+
+        {sez==="panoramica" && (
+          <div className="sez-body">
+            <p className="spieg-p">{sp.sintesi}</p>
+            <div className="spieg-dove"><b>Dove si usa:</b> {sp.dove}</div>
+            <div className="formula-box">{sp.formula}</div>
+            {sp.nota && <div className="nota-box">ℹ️ {sp.nota}</div>}
+            <div className="spieg-next">
+              <button className="link-btn" style={{color:ciclo.colore}} onClick={()=>setSez("fasi")}>Segui il fluido fase per fase →</button>
+              <button className="link-btn" style={{color:ciclo.colore}} onClick={()=>setSez("prova")}>Prova a cambiare un parametro →</button>
+            </div>
+          </div>
+        )}
+
+        {sez==="fasi" && (
+          <div className="sez-body">
+            <p className="hint">{haDiagramma
+              ? "Passa sopra una fase per evidenziarla nel diagramma T-s, cliccala per fissarla."
+              : (sp.notaDiagramma || "Avvia la simulazione per vedere il diagramma.")}</p>
+            <div className="fasi-lista">
+              {sp.fasi.map((f,i)=>{
+                const col = f.proc==null ? FASE_EXTRA : FASE_COLORI[f.proc];
+                const attiva = f.proc!=null && faseAttiva===f.proc;
+                const pinned = f.proc!=null && fasePin===f.proc;
+                return (
+                  <div key={i} className={`fase-row${attiva?" attiva":""}${f.proc==null?" extra":""}`}
+                    style={attiva?{borderColor:col,background:col+"12"}:{}}
+                    onMouseEnter={()=>onHoverFase(f.proc)} onMouseLeave={()=>onHoverFase(null)}
+                    onClick={()=>f.proc!=null&&onPinFase(f.proc)}
+                    tabIndex={0} onFocus={()=>onHoverFase(f.proc)} onBlur={()=>onHoverFase(null)}>
+                    <span className="fase-badge" style={{background:col}}>{f.da}</span>
+                    <div>
+                      <div className="fase-nome">{f.nome}{pinned&&<span className="pin">📌</span>}</div>
+                      <div className="fase-desc">{f.desc}</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {sp.fasi.some(f=>f.proc==null) && haDiagramma &&
+              <p className="hint" style={{marginTop:8}}><span className="dot" style={{background:FASE_EXTRA}}/> fasi non ancora disegnate nel diagramma (che mostra il ciclo base)</p>}
+          </div>
+        )}
+
+        {sez==="componenti" && (
+          <div className="sez-body">
+            <div className="comp-grid">
+              {sp.componenti.map((c,i)=>(
+                <div key={i} className="comp-card">
+                  <div className="comp-nome">{c.nome}</div>
+                  <div className="comp-desc">{c.desc}</div>
+                </div>
+              ))}
+            </div>
+            <p className="hint" style={{marginTop:10}}>Li trovi animati nella vista 3D dell'impianto, sotto i risultati.</p>
+          </div>
+        )}
+
+        {sez==="prova" && (
+          <div className="sez-body">
+            <p className="hint">Ogni esperimento riparte dai valori di default, cambia un parametro e rilancia la simulazione: guarda cosa cambia e perché.</p>
+            <div className="esp-lista">
+              {sp.esperimenti.map((e,i)=>{
+                const attivo = esperimento && esperimento.cicloId===cicloId && esperimento.idx===i;
+                const arrivato = attivo && !loading && risultati && risultati!==esperimento.risPrima;
+                const d = arrivato && esperimento.etaPrima!=null ? eta-esperimento.etaPrima : null;
+                return (
+                  <div key={i} className={`esp-card${attivo?" on":""}`} style={attivo?{borderColor:ciclo.colore}:{}}>
+                    <div className="esp-top">
+                      <span className="esp-testo">{e.testo}</span>
+                      <button className="btn-prova" style={{backgroundColor:ciclo.colore}} onClick={()=>onEsperimento(i,e)}>
+                        {e.sweep?"Esegui sweep ▶":"Prova ▶"}
+                      </button>
+                    </div>
+                    {attivo && (
+                      <div className="esp-esito">
+                        {!e.sweep && (arrivato
+                          ? (d!=null
+                              ? <div className="esp-eta">η con i valori di default {esperimento.etaPrima.toFixed(2)}% → con la modifica <b>{eta.toFixed(2)}%</b> <span className={`delta-badge ${d>=0?"delta-pos":"delta-neg"}`}>{d>=0?"+":""}{d.toFixed(2)} punti</span></div>
+                              : <div className="esp-eta">η = <b>{eta.toFixed(2)}%</b></div>)
+                          : <div className="esp-eta muted">Simulazione in corso…</div>)}
+                        <div className="esp-perche">💡 {e.perche}</div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </>)}
+    </div>
+  );
+}
+
+// ── Helpers ──────────────────────────────────────────────
+function getEnergyBars(r, id) {
+  if (!r) return [];
+  if (id.startsWith("rankine")) return [
+    {label:"Q caldaia",value:r.calore_caldaia_kJkg??0,color:"#ef4444"},
+    {label:"W turbina",value:r.lavoro_turbina_kJkg??0,color:"#3b82f6"},
+    {label:"W pompa",value:r.lavoro_pompa_kJkg??0,color:"#94a3b8"},
+    {label:"Q ceduto",value:r.calore_ceduto_kJkg??0,color:"#f59e0b"},
+    {label:"W netto",value:r.lavoro_netto_kJkg??0,color:"#10b981"},
+  ];
+  if (id.startsWith("brayton")) return [
+    {label:"Q aggiunto",value:r.calore_aggiunto_kJkg??0,color:"#ef4444"},
+    {label:"W turbina",value:r.lavoro_turbina_kJkg??0,color:"#3b82f6"},
+    {label:"W compressore",value:r.lavoro_compressore_kJkg??0,color:"#94a3b8"},
+    {label:"W netto",value:r.lavoro_netto_kJkg??0,color:"#10b981"},
+  ];
+  return [
+    {label:"Q aggiunto",value:r.calore_aggiunto_kJkg??0,color:"#ef4444"},
+    {label:"Q ceduto",value:r.calore_ceduto_kJkg??0,color:"#f59e0b"},
+    {label:"W netto",value:r.lavoro_netto_kJkg??0,color:"#10b981"},
+  ];
+}
+
+function getMetricheConfronto(ris, id) {
+  if (!ris) return null;
+  return {
+    rendimento:   ris[ETA_KEYS[id]] ?? 0,
+    lavoro_netto: ris.lavoro_netto_kJkg ?? 0,
+    calore_in:    ris.calore_caldaia_kJkg ?? ris.calore_aggiunto_kJkg ?? 0,
+    calore_ceduto:ris.calore_ceduto_kJkg ?? 0,
+  };
+}
+
+// ── Evidenziazione fase nel diagramma ─────────────────────
+function evidenziaFase(chart, fase) {
+  if (!chart) return;
+  chart.data.datasets.forEach(ds => {
+    if (ds.procIdx === undefined) return;
+    const on = fase == null || ds.procIdx === fase;
+    ds.borderColor = on ? ds.baseColor : ds.baseColor + "40";
+    ds.borderWidth = fase == null ? 2 : (ds.procIdx === fase ? 6 : 1.5);
+  });
+  chart.update("none");
+}
+
+// ── Gauge ─────────────────────────────────────────────────
+function Gauge({ valore, colore }) {
+  const max = 65, pct = Math.min(Math.max(valore,0)/max,1);
+  const r=52, cx=64, cy=66;
+  const toRad=d=>d*Math.PI/180;
+  const pt=a=>({x:cx+r*Math.cos(toRad(a)),y:cy+r*Math.sin(toRad(a))});
+  const startA=-210,sweep=240;
+  const e=pt(startA+sweep*pct), s=pt(startA), bgE=pt(startA+sweep);
+  const large=sweep*pct>180?1:0;
+  return (
+    <svg viewBox="0 0 128 90">
+      <path d={`M${s.x} ${s.y} A${r} ${r} 0 1 1 ${bgE.x} ${bgE.y}`} fill="none" stroke="#e2e8f0" strokeWidth="11" strokeLinecap="round"/>
+      {valore>0&&<path d={`M${s.x} ${s.y} A${r} ${r} 0 ${large} 1 ${e.x} ${e.y}`} fill="none" stroke={colore} strokeWidth="11" strokeLinecap="round"/>}
+      <text x={cx} y={cy+4} textAnchor="middle" fontSize="20" fontWeight="700" fill={colore}>{valore.toFixed(1)}%</text>
+      <text x={cx} y={cy+18} textAnchor="middle" fontSize="8" fill="#94a3b8">rendimento</text>
+    </svg>
+  );
+}
+
+// ── 3D Plant View (React wrapper) ─────────────────────────
+function ThreeDPlant({ cicloId, risultati, colore }) {
+  const ref      = useRef(null);
+  const sceneH   = useRef(null);
+  const camState = useRef(null);   // conserva l'inquadratura quando la scena si ricostruisce
+
+  useEffect(() => {
+    if (!ref.current || typeof THREE === 'undefined') return;
+
+    const gruppo = CICLI[cicloId]?.gruppo;
+    try {
+      if (gruppo === 'Rankine')     sceneH.current = buildRankineScene(ref.current, risultati, colore);
+      else if (gruppo === 'Brayton') sceneH.current = buildBraytonScene(ref.current, risultati, colore);
+      else                           sceneH.current = buildPistonScene(ref.current, risultati, cicloId);
+      const s = camState.current, h = sceneH.current;
+      if (s && s.cicloId === cicloId && h?.cam && h?.controls) {
+        h.cam.position.copy(s.pos); h.controls.target.copy(s.target); h.controls.update();
+      }
+    } catch(e) { console.warn('3D init error:', e); }
+
+    return () => {
+      const h = sceneH.current;
+      if (h) {
+        if (h.cam && h.controls) camState.current = { cicloId, pos: h.cam.position.clone(), target: h.controls.target.clone() };
+        h.dispose(); sceneH.current = null;
+      }
+    };
+  }, [cicloId, colore, risultati]);   // le etichette 3D seguono gli ultimi risultati
+
+  return (
+    <div className="canvas3d-card">
+      <div className="canvas3d-header">
+        <span className="canvas3d-title">Vista 3D Impianto — {CICLI[cicloId]?.gruppo} {CICLI[cicloId]?.label}</span>
+        <span className="canvas3d-hint">Trascina per ruotare · Scroll per zoom · si aggiorna con i risultati</span>
+      </div>
+      <div ref={ref} className="canvas3d-wrap" />
+    </div>
+  );
+}
+
+// ── App ───────────────────────────────────────────────────
+function App() {
+  const [cicloId, setCicloId] = useState("rankine");
+  const [params, setParams]   = useState({});
+  const [risultati, setRis]   = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [errore, setErrore]   = useState(null);
+
+  const [diagData, setDiagData] = useState(null);
+  const [diagMode, setDiagMode] = useState("ts");
+  const chartRef  = useRef(null);
+  const chartInst = useRef(null);
+
+  const wfRef  = useRef(null);
+  const wfInst = useRef(null);
+
+  // Sweep
+  const [showSweep, setShowSweep]   = useState(false);
+  const [sweepParam, setSweepParam] = useState("");
+  const [sweepMin, setSweepMin]     = useState(null);
+  const [sweepMax, setSweepMax]     = useState(null);
+  const [sweepSteps, setSweepSteps] = useState(25);
+  const [sweepData, setSweepData]   = useState(null);
+  const [sweepLoading, setSweepLoading] = useState(false);
+  const sweepRef  = useRef(null);
+  const sweepInst = useRef(null);
+
+  // Confronto
+  const [showConfronto, setShowConfronto]   = useState(false);
+  const [confrontoCicloId, setConfrontoCicloId] = useState("rankine_reheat");
+  const [confrontoRis, setConfrontoRis]     = useState(null);
+  const [confrontoLoading, setConfrontoLoading] = useState(false);
+
+  // Interattività
+  const [live, setLive]           = useState(true);   // simula da sola quando muovi uno slider
+  const [etaPrec, setEtaPrec]     = useState(null);   // rendimento della simulazione precedente
+  const [faseHover, setFaseHover] = useState(null);   // fase evidenziata nel diagramma
+  const [fasePin, setFasePin]     = useState(null);
+  const [esperimento, setEsperimento] = useState(null);
+  const reqRef   = useRef(0);     // scarta le risposte arrivate fuori ordine
+  const risRef   = useRef(null);
+  const sweepBox = useRef(null);
+  risRef.current = risultati;
+  const faseAttiva = faseHover ?? fasePin;
+
+  const ciclo = CICLI[cicloId];
+  const valDa = (p, c) => p[c.key] !== undefined ? p[c.key] : c.default;
+  const val   = c => valDa(params, c);
+  const modificato = ciclo.campi.some(c => params[c.key] !== undefined && params[c.key] !== c.default);
+
+  const cambiaCiclo = id => {
+    reqRef.current++;
+    setCicloId(id); setParams({}); setRis(null); setEtaPrec(null);
+    setErrore(null); setDiagData(null); setSweepData(null); setConfrontoRis(null);
+    setFaseHover(null); setFasePin(null); setEsperimento(null); setLoading(false);
+  };
+  const setSlider = (key, v) => setParams(p => ({...p, [key]: parseFloat(v)}));
+  const resetParams = () => { setParams({}); setEsperimento(null); if (!live) simula({}); };
+
+  const simula = async (p = params) => {
+    const id = ++reqRef.current;
+    setLoading(true); setErrore(null);
+    const body = {};
+    ciclo.campi.forEach(c => { body[c.key] = valDa(p, c); });
+    try {
+      const res = await fetch(`${BASE}${ciclo.endpoint}`, {
+        method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)
+      });
+      if (!res.ok) { const e=await res.json().catch(()=>({})); throw new Error(e.detail||`Errore ${res.status}`); }
+      const json = await res.json();
+      let diag = null;
+      const de = DIAGRAMMA_ENDPOINT[cicloId];
+      if (de) {
+        const db={}; (DIAGRAMMA_CAMPI[cicloId]||[]).forEach(k => { const c=ciclo.campi.find(x=>x.key===k); if(c) db[k]=valDa(p, c); });
+        try {
+          const dr = await fetch(`${BASE}${de}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(db)});
+          if (dr.ok) diag = await dr.json();
+        } catch(_) { diag = null; }   // diagramma non disponibile per questi parametri: i risultati restano validi
+      }
+      if (id !== reqRef.current) return;              // nel frattempo è partita un'altra simulazione
+      const prev = risRef.current;
+      setEtaPrec(prev ? (prev[ETA_KEYS[cicloId]] ?? null) : null);
+      setRis(json);
+      if (diag) setDiagData(diag);
+    } catch(e) {
+      if (id !== reqRef.current) return;
+      setErrore(e.message.includes("fetch") ? "Impossibile connettersi. Hai avviato il server? (python3 run_server.py)" : e.message);
+    }
+    if (id === reqRef.current) setLoading(false);
+  };
+
+  // Modalità live: rilancia la simulazione mezzo secondo dopo l'ultima modifica
+  useEffect(() => {
+    if (!live) return;
+    const t = setTimeout(() => simula(params), 400);
+    return () => clearTimeout(t);
+  }, [params, cicloId, live]);
+
+  const avviaEsperimento = async (idx, esp) => {
+    setEsperimento({ cicloId, idx, etaPrima: null, risPrima: risultati });
+    if (esp.sweep) {
+      const c = ciclo.campi.find(x => x.key === esp.sweep);
+      if (!c) return;
+      setParams({});
+      if (!live) simula({});
+      setShowSweep(true); setSweepParam(c.key); setSweepMin(c.min); setSweepMax(c.max);
+      eseguiSweep({ param: c.key, min: c.min, max: c.max, daDefault: true });
+      setTimeout(() => sweepBox.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+      return;
+    }
+    const nuovi = { ...esp.set };          // ogni esperimento parte dai valori di default
+    setParams(nuovi);
+    if (!live) simula(nuovi);
+    // rendimento di riferimento con i valori di default
+    try {
+      const body = {}; ciclo.campi.forEach(c => { body[c.key] = c.default; });
+      const r = await fetch(`${BASE}${ciclo.endpoint}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+      const j = await r.json();
+      const etaBase = j[ETA_KEYS[cicloId]] ?? null;
+      setEsperimento(e => (e && e.cicloId === cicloId && e.idx === idx) ? { ...e, etaPrima: etaBase } : e);
+    } catch(_) {}
+  };
+
+  useEffect(() => {
+    const c = ciclo.campi[0];
+    if (c) { setSweepParam(c.key); setSweepMin(c.min); setSweepMax(c.max); setSweepData(null); }
+  }, [cicloId]);
+
+  useEffect(() => {
+    const c = ciclo.campi.find(x => x.key === sweepParam);
+    if (c) { setSweepMin(c.min); setSweepMax(c.max); }
+  }, [sweepParam]);
+
+  const eseguiSweep = async (over = {}) => {
+    const sp = over.param ?? sweepParam, mn = over.min ?? sweepMin, mx = over.max ?? sweepMax;
+    setSweepLoading(true);
+    const pf={};
+    ciclo.campi.forEach(c => { if(c.key!==sp) pf[c.key]= over.daDefault ? c.default : val(c); });
+    try {
+      const res = await fetch(`${BASE}/sweep`,{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({ciclo:cicloId,param:sp,min_val:mn,max_val:mx,steps:sweepSteps,params_fissi:pf})});
+      if (!res.ok) throw new Error();
+      setSweepData(await res.json());
+    } catch(_) { setSweepData(null); }
+    setSweepLoading(false);
+  };
+
+  const simulaConfronto = async () => {
+    setConfrontoLoading(true);
+    const c2=CICLI[confrontoCicloId], body={};
+    c2.campi.forEach(c => { body[c.key]=c.default; });
+    try {
+      const res = await fetch(`${BASE}${c2.endpoint}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+      if (!res.ok) throw new Error();
+      setConfrontoRis(await res.json());
+    } catch(_) { setConfrontoRis(null); }
+    setConfrontoLoading(false);
+  };
+
+  const exportCSV = () => {
+    if (!risultati) return;
+    const rows=[["parametro","valore"]];
+    Object.entries(risultati).forEach(([k,v])=>{ if(k!=="parametri") rows.push([k,v]); });
+    if (risultati.parametri) Object.entries(risultati.parametri).forEach(([k,v])=>rows.push([`input_${k}`,v]));
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(",")).join("\n")],{type:"text/csv"}));
+    a.download=`${cicloId}_risultati.csv`; a.click();
+  };
+  const exportJSON = () => {
+    if (!risultati) return;
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([JSON.stringify({ciclo:cicloId,...risultati},null,2)],{type:"application/json"}));
+    a.download=`${cicloId}_risultati.json`; a.click();
+  };
+
+  // Chart T-s/P-v
+  useEffect(() => {
+    if (!diagData || !chartRef.current) return;
+    const isOttish=["otto","diesel"].includes(cicloId);
+    const raw=diagData.ts??diagData;
+    const data=isOttish?(diagMode==="pv"?diagData.pv:diagData.ts):raw;
+    if (!data?.processi) return;
+    if (chartInst.current) chartInst.current.destroy();
+    const datasets=[];
+    if (data.cupola) {
+      const liq=data.cupola.liq.map(p=>({x:p.x,y:p.y}));
+      const vap=[...data.cupola.vap].reverse().map(p=>({x:p.x,y:p.y}));
+      datasets.push({label:"Cupola saturazione",showLine:true,data:[...liq,...vap],borderColor:"#cbd5e1",backgroundColor:"rgba(203,213,225,0.08)",borderWidth:1.5,pointRadius:0,fill:false,tension:0.3,order:10});
+    }
+    const pts=data.processi.flatMap(p=>p.punti.map(x=>({x:x.x,y:x.y})));
+    if (pts.length) { pts.push(pts[0]); datasets.push({label:"Area ciclo",showLine:true,data:pts,borderColor:"transparent",backgroundColor:ciclo.colore+"18",borderWidth:0,pointRadius:0,fill:true,tension:0.15,order:8}); }
+    data.processi.forEach((p,i)=>datasets.push({label:p.label,showLine:true,data:p.punti.map(x=>({x:x.x,y:x.y})),borderColor:p.colore,backgroundColor:"transparent",borderWidth:2,pointRadius:0,fill:false,tension:0.15,order:5,procIdx:i,baseColor:p.colore}));
+    if (data.punti) datasets.push({label:"Punti di stato",data:data.punti.map(p=>({x:p.x,y:p.y,label:p.label})),borderColor:"#0f172a",backgroundColor:"#fff",borderWidth:2,pointRadius:7,showLine:false,order:1});
+    const lPlugin={id:"stateLabels",afterDatasetsDraw(chart){
+      chart.data.datasets.forEach((ds,i)=>{
+        if(ds.label!=="Punti di stato") return;
+        chart.getDatasetMeta(i).data.forEach((el,j)=>{
+          const raw=ds.data[j]; if(!raw?.label) return;
+          chart.ctx.save(); chart.ctx.font="bold 12px system-ui"; chart.ctx.fillStyle="#0f172a";
+          chart.ctx.textAlign="center"; chart.ctx.fillText(raw.label.split(" ")[0],el.x,el.y-12); chart.ctx.restore();
+        });
+      });
+    }};
+    chartInst.current=new Chart(chartRef.current,{type:"scatter",data:{datasets},plugins:[lPlugin],
+      options:{responsive:true,maintainAspectRatio:false,animation:{duration:600},
+        plugins:{legend:{position:"bottom",labels:{boxWidth:14,font:{size:11},filter:i=>i.text!=="Area ciclo"}},
+          tooltip:{callbacks:{label:ctx=>ctx.raw?.label||`x=${ctx.raw.x.toFixed(3)} y=${ctx.raw.y.toFixed(1)}`}}},
+        scales:{x:{title:{display:true,text:data.x_label,font:{size:11}},grid:{color:"#f1f5f9"}},
+          y:{grace:"8%",title:{display:true,text:data.y_label,font:{size:11}},grid:{color:"#f1f5f9"}}}}});
+    evidenziaFase(chartInst.current, faseAttiva);
+  }, [diagData, diagMode, cicloId]);
+
+  // Evidenzia nel diagramma la fase selezionata (senza ricreare il grafico)
+  useEffect(() => { evidenziaFase(chartInst.current, faseAttiva); }, [faseAttiva]);
+
+  // Waterfall chart
+  useEffect(() => {
+    if (!risultati || !wfRef.current) return;
+    if (wfInst.current) wfInst.current.destroy();
+    const bars=getEnergyBars(risultati,cicloId);
+    wfInst.current=new Chart(wfRef.current,{type:"bar",
+      data:{labels:bars.map(b=>b.label),datasets:[{data:bars.map(b=>b.value),
+        backgroundColor:bars.map(b=>b.color+"cc"),borderColor:bars.map(b=>b.color),
+        borderWidth:1.5,borderRadius:5}]},
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.parsed.y.toFixed(1)} kJ/kg`}}},
+        scales:{y:{title:{display:true,text:"Energia [kJ/kg]",font:{size:11}},grid:{color:"#f1f5f9"}},x:{grid:{display:false}}}}});
+  }, [risultati, cicloId]);
+
+  // Sweep chart
+  useEffect(() => {
+    if (!sweepData || !sweepRef.current) return;
+    if (sweepInst.current) sweepInst.current.destroy();
+    const pts=sweepData.sweep.filter(p=>p.y!=null);
+    const label=ciclo.campi.find(c=>c.key===sweepParam)?.label??sweepParam;
+    sweepInst.current=new Chart(sweepRef.current,{type:"line",
+      data:{datasets:[{label:"Rendimento %",data:pts.map(p=>({x:p.x,y:p.y})),
+        borderColor:ciclo.colore,backgroundColor:ciclo.colore+"22",fill:true,tension:0.3,pointRadius:3,pointBackgroundColor:ciclo.colore}]},
+      options:{responsive:true,maintainAspectRatio:false,animation:{duration:400},
+        plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` η = ${ctx.parsed.y.toFixed(2)} %`}}},
+        scales:{x:{type:"linear",title:{display:true,text:label,font:{size:11}},grid:{color:"#f1f5f9"}},
+          y:{title:{display:true,text:"Rendimento [%]",font:{size:11}},grid:{color:"#f1f5f9"}}}}});
+  }, [sweepData]);
+
+  const etaKey=ETA_KEYS[cicloId];
+  const eta=risultati?(risultati[etaKey]??0):0;
+  const deltaKey=Object.keys(risultati||{}).find(k=>k.startsWith("delta_"));
+  const delta=risultati&&deltaKey?risultati[deltaKey]:null;
+  const hasPv=["otto","diesel"].includes(cicloId);
+  const m1=getMetricheConfronto(risultati,cicloId);
+  const m2=getMetricheConfronto(confrontoRis,confrontoCicloId);
+
+  return (
+    <div className="container">
+      <h1>⚙️ Simulatore Impianti Industriali 3D</h1>
+      <p className="subtitle">Cicli termodinamici con animazione 3D interattiva dell'impianto</p>
+      <a className="ver-link" href="simulatore.html">← Versione del corso (solo cicli di Sistemi Energetici)</a>
+
+      {/* Tabs */}
+      <div style={{marginBottom:20, marginTop:20}}>
+        {["Rankine","Brayton","Otto","Diesel"].map(g=>(
+          <div key={g} style={{marginBottom:10}}>
+            <span style={{fontSize:11,fontWeight:700,textTransform:"uppercase",color:GRUPPI_COLORI[g],letterSpacing:"0.08em",marginRight:8}}>{g}</span>
+            {Object.entries(CICLI).filter(([,c])=>c.gruppo===g).map(([id,c])=>(
+              <button key={id} className={`tab-btn${cicloId===id?" active":""}`}
+                style={{marginRight:6,...(cicloId===id?{backgroundColor:c.colore}:{})}}
+                title={SPIEGAZIONI[id]?.breve} onClick={()=>cambiaCiclo(id)}>{c.label}</button>
+            ))}
+          </div>
+        ))}
+      </div>
+
+      {/* Come funziona */}
+      <SpiegazioneCard cicloId={cicloId} faseAttiva={faseAttiva}
+        onHoverFase={setFaseHover} fasePin={fasePin}
+        onPinFase={f=>setFasePin(v=>v===f?null:f)}
+        haDiagramma={!!diagData && !!DIAGRAMMA_ENDPOINT[cicloId]}
+        onEsperimento={avviaEsperimento} esperimento={esperimento}
+        eta={eta} risultati={risultati} loading={loading}/>
+
+      {/* Grid */}
+      <div className="grid">
+        <div className="card">
+          <div className="param-head">
+            <h2>Parametri</h2>
+            <div className="param-tools">
+              <label className="switch" title="Ricalcola automaticamente quando muovi uno slider">
+                <input type="checkbox" checked={live} onChange={e=>setLive(e.target.checked)}/>
+                <span className="track" style={live?{background:ciclo.colore}:{}}/>Live
+              </label>
+              {modificato&&<button className="btn-mini" onClick={resetParams} title="Torna ai valori di default">↺ Default</button>}
+            </div>
+          </div>
+          {ciclo.campi.map(c=>(
+            <div className="campo" key={c.key}>
+              <div className="campo-header">
+                <span className="campo-label">{c.label}<InfoTip testo={infoParam(cicloId,c.key)}/></span>
+                <span className={`campo-val${params[c.key]!==undefined&&params[c.key]!==c.default?" modificato":""}`} style={{color:ciclo.colore}}>{val(c)}{c.unita}</span>
+              </div>
+              <input type="range" min={c.min} max={c.max} step={c.step} value={val(c)}
+                onChange={e=>setSlider(c.key,e.target.value)} style={{accentColor:ciclo.colore}}/>
+              <div className="range-labels"><span>{c.min}{c.unita}</span><span>{c.max}{c.unita}</span></div>
+            </div>
+          ))}
+          {live
+            ? <p className="hint" style={{marginTop:14}}>{loading?<><span className="live-dot"/>Aggiornamento…</>:"Modalità live: i risultati si aggiornano mentre muovi gli slider."}</p>
+            : <button className="btn-simula" style={{backgroundColor:ciclo.colore}} onClick={()=>simula()} disabled={loading}>
+                {loading?"Simulazione…":"▶  Simula"}
+              </button>}
+          {errore&&<div className="errore">⚠️ {errore}</div>}
+        </div>
+
+        <div className="card">
+          <h2>Risultati{delta!=null&&<span className={`delta-badge ${delta>=0?"delta-pos":"delta-neg"}`}>{delta>=0?"+":""}{delta}% vs base</span>}</h2>
+          {!risultati?(
+            <div className="empty-state"><span className="empty-icon">🔬</span><span>Avvia la simulazione per vedere i risultati</span></div>
+          ):(
+            <>
+              <div className="gauge-wrap" style={{opacity:loading?.55:1,transition:"opacity .2s"}}><Gauge valore={eta} colore={ciclo.colore}/></div>
+              {etaPrec!=null&&Math.abs(eta-etaPrec)>=0.005&&(
+                <div className="eta-delta">rispetto a prima: <span className={`delta-badge ${eta>=etaPrec?"delta-pos":"delta-neg"}`}>{eta>=etaPrec?"+":""}{(eta-etaPrec).toFixed(2)} punti</span></div>
+              )}
+              <div className="risultati-lista">
+                {Object.entries(risultati).filter(([k])=>k!=="parametri").map(([k,v])=>(
+                  <div className="risultati-riga" key={k} title={infoRis(k)||undefined}>
+                    <span className="riga-chiave">{k.replace(/_/g," ")}</span>
+                    <span className="riga-val">{formattaRis(k,v)}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="export-row">
+                <button className="btn-export" onClick={exportCSV}>⬇ CSV</button>
+                <button className="btn-export" onClick={exportJSON}>⬇ JSON</button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* 3D Vista */}
+      {risultati && <ThreeDPlant cicloId={cicloId} risultati={risultati} colore={ciclo.colore}/>}
+
+      {/* Waterfall */}
+      {risultati&&(
+        <div className="card" style={{marginTop:16}}>
+          <h2>Analisi energetica [kJ/kg]</h2>
+          <div className="waterfall-wrap"><canvas ref={wfRef}/></div>
+        </div>
+      )}
+
+      {/* T-s/P-v Diagram */}
+      {diagData&&(
+        <div className="card" style={{marginTop:16}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
+            <h2 style={{marginBottom:0}}>{hasPv&&diagMode==="pv"?"Diagramma P-v":"Diagramma T-s"}</h2>
+            {hasPv&&(
+              <div style={{display:"flex",gap:6}}>
+                {["ts","pv"].map(m=>(
+                  <button key={m} onClick={()=>setDiagMode(m)}
+                    className={`tab-btn${diagMode===m?" active":""}`}
+                    style={{padding:"4px 12px",fontSize:12,...(diagMode===m?{backgroundColor:ciclo.colore}:{})}}>{m.toUpperCase()}</button>
+                ))}
+              </div>
+            )}
+          </div>
+          {(()=>{
+            const d = hasPv ? (diagMode==="pv"?diagData.pv:diagData.ts) : (diagData.ts??diagData);
+            const procs = d?.processi||[];
+            const faseSp = faseAttiva!=null ? SPIEGAZIONI[cicloId]?.fasi.find(f=>f.proc===faseAttiva) : null;
+            return (<>
+              <div className="diag-chips">
+                {procs.map((p,i)=>(
+                  <button key={i} className="diag-chip"
+                    style={faseAttiva===i?{borderColor:p.colore,background:p.colore+"18",fontWeight:600}:{}}
+                    onMouseEnter={()=>setFaseHover(i)} onMouseLeave={()=>setFaseHover(null)}
+                    onClick={()=>setFasePin(v=>v===i?null:i)}>
+                    <span className="dot" style={{background:p.colore,marginRight:0}}/>{p.label}{fasePin===i&&" 📌"}
+                  </button>
+                ))}
+              </div>
+              <div className="diag-fase-info">
+                {faseSp ? <><b>{faseSp.nome}:</b> {faseSp.desc}</> : <span className="hint">Passa sopra una trasformazione per evidenziarla e leggere cosa succede al fluido.</span>}
+              </div>
+            </>);
+          })()}
+          <div style={{position:"relative",height:380}}><canvas ref={chartRef}/></div>
+          {SPIEGAZIONI[cicloId]?.notaDiagramma&&<div className="nota-box">ℹ️ {SPIEGAZIONI[cicloId].notaDiagramma}</div>}
+        </div>
+      )}
+
+      {/* Sweep */}
+      <div className="section-row">
+        <h3>Sweep parametrico</h3>
+        <button className={`toggle-pill${showSweep?" on":""}`} onClick={()=>setShowSweep(v=>!v)}>{showSweep?"Chiudi":"Apri"}</button>
+      </div>
+      {showSweep&&(
+        <div className="card" ref={sweepBox}>
+          <div className="sweep-controls">
+            <div className="sweep-field">
+              <label>Parametro</label>
+              <select value={sweepParam} onChange={e=>setSweepParam(e.target.value)}>
+                {ciclo.campi.map(c=><option key={c.key} value={c.key}>{c.label} [{c.unita||"—"}]</option>)}
+              </select>
+            </div>
+            <div className="sweep-field"><label>Min</label><input type="number" value={sweepMin??""} onChange={e=>setSweepMin(parseFloat(e.target.value))} style={{width:90}}/></div>
+            <div className="sweep-field"><label>Max</label><input type="number" value={sweepMax??""} onChange={e=>setSweepMax(parseFloat(e.target.value))} style={{width:90}}/></div>
+            <div className="sweep-field"><label>Passi</label><input type="number" min={5} max={100} value={sweepSteps} onChange={e=>setSweepSteps(parseInt(e.target.value))} style={{width:70}}/></div>
+            <button className="btn-simula" style={{backgroundColor:ciclo.colore,width:"auto",padding:"8px 20px",marginTop:0}} onClick={()=>eseguiSweep()} disabled={sweepLoading}>{sweepLoading?"…":"Esegui"}</button>
+          </div>
+          {sweepData?(
+            <div className="sweep-chart-wrap"><canvas ref={sweepRef}/></div>
+          ):(
+            <div className="empty-state" style={{height:120}}><span style={{fontSize:12,color:"#94a3b8"}}>Seleziona un parametro e premi Esegui per vedere come varia il rendimento</span></div>
+          )}
+        </div>
+      )}
+
+      {/* Confronto */}
+      <div className="section-row">
+        <h3>Confronto cicli</h3>
+        <button className={`toggle-pill${showConfronto?" on":""}`} onClick={()=>setShowConfronto(v=>!v)}>{showConfronto?"Chiudi":"Apri"}</button>
+      </div>
+      {showConfronto&&(
+        <div className="card">
+          {!risultati&&<div className="errore" style={{marginBottom:12}}>⚠️ Prima simula il ciclo corrente</div>}
+          <div className="confronto-sel">
+            <span style={{fontSize:13,color:"#64748b"}}>Confronta con:</span>
+            <select value={confrontoCicloId} onChange={e=>{setConfrontoCicloId(e.target.value);setConfrontoRis(null);}}>
+              {Object.entries(CICLI).filter(([id])=>id!==cicloId).map(([id,c])=>(
+                <option key={id} value={id}>{c.gruppo} — {c.label}</option>
+              ))}
+            </select>
+            <button className="btn-confronta" style={{backgroundColor:CICLI[confrontoCicloId].colore}} onClick={simulaConfronto} disabled={confrontoLoading||!risultati}>{confrontoLoading?"…":"Simula"}</button>
+            <span style={{fontSize:11,color:"#94a3b8"}}>(parametri default del ciclo selezionato)</span>
+          </div>
+          {risultati&&confrontoRis&&(()=>{
+            const metriche=[
+              {key:"rendimento",label:"Rendimento",unita:"%"},
+              {key:"lavoro_netto",label:"Lavoro netto",unita:"kJ/kg"},
+              {key:"calore_in",label:"Calore introdotto",unita:"kJ/kg"},
+              {key:"calore_ceduto",label:"Calore ceduto",unita:"kJ/kg"},
+            ];
+            return (
+              <div style={{overflowX:"auto"}}>
+                <div style={{display:"grid",gridTemplateColumns:"1fr 80px 80px 80px",minWidth:360}}>
+                  <div/><div className="confronto-header" style={{color:ciclo.colore}}>{ciclo.gruppo} {ciclo.label}</div>
+                  <div className="confronto-header" style={{color:CICLI[confrontoCicloId].colore}}>{CICLI[confrontoCicloId].gruppo} {CICLI[confrontoCicloId].label}</div>
+                  <div className="confronto-header">Δ</div>
+                  {metriche.map(({key,label,unita})=>{
+                    const v1=m1?.[key]??0, v2=m2?.[key]??0;
+                    const diff=(v2-v1).toFixed(1);
+                    const cls=parseFloat(diff)>0?"delta-pos":parseFloat(diff)<0?"delta-neg":"";
+                    return [
+                      <div key={key+"l"} className="confronto-cell key">{label} [{unita}]</div>,
+                      <div key={key+"1"} className="confronto-cell">{v1.toFixed(1)}</div>,
+                      <div key={key+"2"} className="confronto-cell">{v2.toFixed(1)}</div>,
+                      <div key={key+"d"} className={`confronto-cell ${cls}`}>{parseFloat(diff)>0?"+":""}{diff}</div>,
+                    ];
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+          {risultati&&!confrontoRis&&!confrontoLoading&&(
+            <div className="empty-state" style={{height:80}}><span style={{fontSize:12,color:"#94a3b8"}}>Premi "Simula" per confrontare i due cicli</span></div>
+          )}
+        </div>
+      )}
+
+      <footer style={{marginTop:32}}>
+        API su <code>localhost:8000</code> — avvia con <code>python3 run_server.py</code>
+      </footer>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
