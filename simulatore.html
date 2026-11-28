@@ -80,7 +80,25 @@
     .canvas3d-header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px 10px; }
     .canvas3d-title { font-size: 14px; font-weight: 600; color: #94a3b8; }
     .canvas3d-hint { font-size: 11px; color: #475569; }
-    .canvas3d-wrap { width: 100%; height: 460px; }
+    .canvas3d-wrap { width: 100%; height: 500px; position: relative; }
+    .v3d-overlay { position: absolute; inset: 0; pointer-events: none; font: 11px/1.4 system-ui, -apple-system, sans-serif; color: #cbd5e1; }
+    .v3d-box { position: absolute; background: rgba(15,23,42,0.82); border: 1px solid #1e293b; border-radius: 10px; padding: 8px 10px; pointer-events: auto; }
+    .v3d-legend { top: 10px; left: 10px; max-width: 230px; }
+    .v3d-legend h4 { margin: 0 0 5px; font-size: 10px; color: #94a3b8; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+    .v3d-item { display: flex; align-items: center; gap: 7px; margin: 3px 0; }
+    .v3d-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: 0 0 6px currentColor; }
+    .v3d-grad { height: 9px; border-radius: 5px; margin: 5px 0 3px; }
+    .v3d-grad-lbl { display: flex; justify-content: space-between; font-size: 10px; color: #94a3b8; }
+    .v3d-note { margin-top: 6px; font-size: 10px; color: #64748b; }
+    .v3d-toggles { top: 10px; right: 10px; display: flex; flex-direction: column; gap: 5px; padding: 6px; }
+    .v3d-toggle { font: inherit; padding: 4px 11px; border-radius: 999px; border: 1px solid #334155; background: transparent; color: #64748b; cursor: pointer; text-align: left; }
+    .v3d-toggle::before { content: "○ "; }
+    .v3d-toggle[aria-pressed="true"] { background: #1e293b; color: #e2e8f0; border-color: #475569; }
+    .v3d-toggle[aria-pressed="true"]::before { content: "● "; color: #60a5fa; }
+    .v3d-toggle:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+    .v3d-info { left: 10px; bottom: 10px; max-width: calc(100% - 20px); color: #94a3b8; }
+    .v3d-live { font-size: 13px; font-weight: 600; color: #f8fafc; margin-bottom: 2px; }
+    @media (max-width: 640px) { .canvas3d-wrap { height: 440px; } .v3d-legend { display: none; } .v3d-live { font-size: 12px; } .v3d-box { font-size: 10px; } .v3d-toggles { padding: 4px; gap: 3px; } .v3d-toggle { padding: 2px 8px; } }
     .canvas3d-wrap canvas { display: block; }
     .phase-badge { position: absolute; top: 56px; left: 18px; padding: 4px 12px; border-radius: 99px; font-size: 12px; font-weight: 700; letter-spacing: .08em; pointer-events: none; transition: background .3s, color .3s; }
 
@@ -192,7 +210,10 @@
 const LABEL_RES = 3;        // supersampling del canvas: testo nitido anche da vicino
 const LABEL_PX_PER_UNIT = 62;
 
-function makeLabel3d(text, sub, fg) {
+// Scelte di visualizzazione: sopravvivono alla ricostruzione della scena a ogni nuovo risultato
+const VIEW3D_OPTS = { stati: true, scambi: true, nomi: true };
+
+function makeLabel3d(text, sub, fg, size = 1) {
   const R = LABEL_RES;
   const titleFont = `bold ${30*R}px system-ui, sans-serif`;
   const subFont   = `600 ${21*R}px system-ui, sans-serif`;
@@ -222,11 +243,52 @@ function makeLabel3d(text, sub, fg) {
     ctx.font = subFont;
     ctx.fillText(sub, w/2, 66 * R);
   }
+  return spriteFromCanvas(cv, size);
+}
+
+// Etichetta di uno stato termodinamico: numero nel cerchio + temperatura + descrizione
+function makeStateBadge(num, title, sub, fg, size = 0.62) {
+  const R = LABEL_RES;
+  const titleFont = `bold ${30*R}px system-ui, sans-serif`;
+  const subFont   = `600 ${21*R}px system-ui, sans-serif`;
+  const numFont   = `bold ${34*R}px system-ui, sans-serif`;
+  const cv = document.createElement('canvas');
+  const ctx = cv.getContext('2d');
+  ctx.font = titleFont;
+  let textW = ctx.measureText(title).width;
+  ctx.font = subFont;
+  textW = Math.max(textW, ctx.measureText(sub).width);
+  const h = 90*R, circ = 62*R, pad = 14*R;
+  const w = Math.ceil(pad + circ + pad + textW + 2*pad);
+  cv.width = w; cv.height = h;
+  ctx.fillStyle = 'rgba(15,23,42,0.92)';
+  roundRect(ctx, 0, 0, w, h, 14*R);
+  ctx.fill();
+  ctx.strokeStyle = fg; ctx.globalAlpha = 0.6; ctx.lineWidth = 2*R;
+  roundRect(ctx, R, R, w - 2*R, h - 2*R, 13*R);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.beginPath();
+  ctx.arc(pad + circ/2, h/2, circ/2, 0, Math.PI*2);
+  ctx.fillStyle = fg; ctx.fill();
+  ctx.fillStyle = '#0f172a'; ctx.font = numFont;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(String(num), pad + circ/2, h/2 + R);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#f8fafc'; ctx.font = titleFont;
+  ctx.fillText(title, pad + circ + pad, 32*R);
+  ctx.fillStyle = '#cbd5e1'; ctx.font = subFont;
+  ctx.fillText(sub, pad + circ + pad, 66*R);
+  return spriteFromCanvas(cv, size);
+}
+
+function spriteFromCanvas(cv, size) {
+  const R = LABEL_RES;
   const tex = new THREE.CanvasTexture(cv);
   tex.minFilter = THREE.LinearFilter;
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
   const sp  = new THREE.Sprite(mat);
-  sp.scale.set(w / (LABEL_PX_PER_UNIT*R), h / (LABEL_PX_PER_UNIT*R), 1);
+  sp.scale.set(size * cv.width / (LABEL_PX_PER_UNIT*R), size * cv.height / (LABEL_PX_PER_UNIT*R), 1);
   sp.renderOrder = 10;
   return sp;
 }
@@ -241,495 +303,680 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function makePipe(scene, pts, radius, color, opacity) {
-  const curve = new THREE.CatmullRomCurve3(pts);
-  const geo   = new THREE.TubeGeometry(curve, 40, radius, 8, false);
-  const mat   = new THREE.MeshStandardMaterial({
-    color, roughness: 0.4, metalness: 0.7,
-    transparent: opacity < 1, opacity: opacity ?? 1,
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const curveOf = pts => new THREE.CatmullRomCurve3(pts.map(p => Array.isArray(p) ? V3(...p) : p));
+
+// ── Formattazione ─────────────────────────────────────────
+const fmtNum = (v, dec) => v == null || isNaN(v) ? '—'
+  : Number(v).toLocaleString('it-IT', { maximumFractionDigits: dec ?? (Math.abs(v) < 10 ? 1 : 0) });
+const fmtE = v => `${fmtNum(v)} kJ/kg`;
+const fmtT = v => v == null ? '—' : `${Math.round(v)} °C`;
+const fmtP = v => v == null ? '—' : `${fmtNum(v, v < 1 ? 2 : (v < 10 ? 1 : 0))} bar`;
+
+// ── Fisica minima per le etichette ────────────────────────
+// Temperatura di saturazione dell'acqua (equazione di Antoine): ≈0,1 °C da CoolProp nel campo usato
+function tSatAcqua(Pbar) {
+  if (!(Pbar > 0) || Pbar >= 220.6) return null;     // sopra il punto critico non c'è ebollizione
+  const mmHg = Pbar * 750.062;
+  const [A, B, C] = Pbar < 1 ? [8.07131, 1730.63, 233.426] : [8.14019, 1810.94, 244.485];
+  return B / (A - Math.log10(mmHg)) - C;
+}
+
+// Le varianti dei cicli usano chiavi diverse: qui si riducono a un unico bilancio
+function bilancioEnergetico(r) {
+  const n = k => (typeof r?.[k] === 'number' ? r[k] : null);
+  const sum = (...ks) => {
+    const v = ks.map(n).filter(x => x !== null);
+    return v.length ? v.reduce((a, b) => a + b, 0) : null;
+  };
+  const qIn  = n('calore_aggiunto_kJkg') ?? sum('calore_caldaia_kJkg', 'calore_cc1_kJkg', 'calore_reheat_kJkg');
+  const wOut = n('lavoro_turbina_kJkg') ?? n('lavoro_turbine_kJkg') ?? sum('lavoro_turbina_HP_kJkg', 'lavoro_turbina_LP_kJkg');
+  const wIn  = n('lavoro_pompa_kJkg') ?? n('lavoro_pompe_kJkg') ?? n('lavoro_compressore_kJkg') ?? n('lavoro_compressori_kJkg');
+  const wNet = n('lavoro_netto_kJkg');
+  const qOut = n('calore_ceduto_kJkg') ?? (qIn !== null && wNet !== null ? qIn - wNet : null);
+  const perdite = qIn !== null && wNet !== null && qOut !== null ? qIn - wNet - qOut : 0;
+  return { qIn, qOut, wOut, wIn, wNet, perdite };
+}
+
+// Scala colore della temperatura (cicli a gas e motori)
+const T_STOPS = [[20, '#60a5fa'], [150, '#22d3ee'], [350, '#facc15'], [700, '#f97316'], [1200, '#ef4444'], [2000, '#fef3c7']];
+function coloreT(Tc) {
+  const s = T_STOPS;
+  if (Tc <= s[0][0]) return new THREE.Color(s[0][1]);
+  for (let i = 1; i < s.length; i++) {
+    if (Tc <= s[i][0]) {
+      const f = (Tc - s[i-1][0]) / (s[i][0] - s[i-1][0]);
+      return new THREE.Color(s[i-1][1]).lerp(new THREE.Color(s[i][1]), f);
+    }
+  }
+  return new THREE.Color(s[s.length-1][1]);
+}
+const hexOf = c => '#' + c.getHexString();
+function gradienteCSS(Tmin, Tmax) {
+  const stops = [];
+  for (let i = 0; i <= 8; i++) {
+    const T = Tmin + (Tmax - Tmin) * i / 8;
+    stops.push(`${hexOf(coloreT(T))} ${i * 12.5}%`);
+  }
+  return `linear-gradient(90deg, ${stops.join(', ')})`;
+}
+
+// ── Oggetti della scena ───────────────────────────────────
+
+// Tubo trasparente: si vede il fluido che scorre dentro
+function makeGlassPipe(scene, curve, radius, tint, opacity = 0.2) {
+  const geo = new THREE.TubeGeometry(curve, 64, radius, 12, false);
+  const mat = new THREE.MeshStandardMaterial({
+    color: tint, emissive: tint, emissiveIntensity: 0.15, roughness: 0.15, metalness: 0.1,
+    transparent: true, opacity, depthWrite: false,
   });
   const m = new THREE.Mesh(geo, mat);
   scene.add(m);
-  return { mesh: m, curve, dispose() { geo.dispose(); mat.dispose(); scene.remove(m); } };
+  return m;
 }
 
-function makeParticles(scene, curve, n, c1, c2, baseSpeed) {
-  const col1 = new THREE.Color(c1), col2 = new THREE.Color(c2);
-  const meshes = [];
-  for (let i = 0; i < n; i++) {
-    const geo = new THREE.SphereGeometry(0.09, 6, 4);
-    const mat = new THREE.MeshStandardMaterial({ color: c1, emissive: c1, emissiveIntensity: 0.7 });
-    const m   = new THREE.Mesh(geo, mat);
+// Involucro trasparente con spigoli evidenziati
+function makeShell(scene, geo, color, opacity, pos, rot) {
+  const mat = new THREE.MeshStandardMaterial({
+    color, roughness: 0.3, metalness: 0.5, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide,
+  });
+  const m = new THREE.Mesh(geo, mat);
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25),
+    new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.7 }));
+  m.add(edges);
+  if (pos) m.position.copy(pos);
+  if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
+  scene.add(m);
+  return m;
+}
+
+// Flusso di particelle lungo un percorso a tratti.
+// Ogni tratto: { curve, u0, u1, speed, c0, c1, s0, s1, o0, o1 }.
+// Le particelle sono equidistanti nel tempo: dove il fluido è lento (liquido, gas compresso)
+// risultano fitte, dove è veloce (vapore, gas espanso) risultano rade — a pari portata.
+function makeFlow(scene, segments, { count, period, gate } = {}) {
+  const segs = segments.map(s => {
+    const u0 = s.u0 ?? 0, u1 = s.u1 ?? 1;
+    const len = s.curve.getLength() * (u1 - u0);
+    return {
+      ...s, u0, u1, len,
+      dur: len / s.speed,
+      c0: new THREE.Color(s.c0), c1: new THREE.Color(s.c1 ?? s.c0),
+      s0: s.s0 ?? 0.1, s1: s.s1 ?? s.s0 ?? 0.1,
+      o0: s.o0 ?? 1, o1: s.o1 ?? s.o0 ?? 1,
+    };
+  });
+  const total = segs.reduce((a, s) => a + s.dur, 0);
+  const geo = new THREE.SphereGeometry(1, 10, 8);
+  const parts = [];
+  for (let i = 0; i < count; i++) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, depthWrite: true });
+    const m = new THREE.Mesh(geo, mat);
     scene.add(m);
-    meshes.push({ m, t: i / n });
+    parts.push({ m, u: i / count });
   }
-  function update(dt, speedMult) {
-    meshes.forEach(p => {
-      p.t = (p.t + dt * baseSpeed * (speedMult ?? 1)) % 1;
-      const pos = curve.getPointAt(p.t);
-      p.m.position.copy(pos);
-      const c = col1.clone().lerp(col2, p.t);
-      p.m.material.color.copy(c);
-      p.m.material.emissive.copy(c);
+  const tmp = new THREE.Color();
+  function place(p) {
+    let t = p.u * total, k = 0;
+    while (k < segs.length - 1 && t > segs[k].dur) { t -= segs[k].dur; k++; }
+    const s = segs[k];
+    const f = Math.min(t / s.dur, 1);
+    p.m.position.copy(s.curve.getPointAt(s.u0 + (s.u1 - s.u0) * f));
+    p.m.material.color.copy(tmp.copy(s.c0).lerp(s.c1, f));
+    p.m.scale.setScalar(s.s0 + (s.s1 - s.s0) * f);
+    const o = s.o0 + (s.o1 - s.o0) * f;
+    p.m.material.opacity = o;
+    p.m.visible = o > 0.02;
+  }
+  parts.forEach(place);
+  return {
+    update(dt) {
+      const g = gate ? gate() : 1;
+      if (g <= 0) return;
+      parts.forEach(p => { p.u = (p.u + dt * g / period) % 1; place(p); });
+    },
+  };
+}
+
+// Freccia di scambio con l'esterno: spessore proporzionale all'energia, trattini che scorrono
+function makeEnergyArrow(scene, { from, to, color, energy, maxEnergy, label, sub, labelPos, labelSize = 0.72 }) {
+  const group = new THREE.Group();
+  const a = Array.isArray(from) ? V3(...from) : from, b = Array.isArray(to) ? V3(...to) : to;
+  const dir = b.clone().sub(a); const len = dir.length(); dir.normalize();
+  const frac = maxEnergy > 0 && energy > 0 ? Math.min(energy / maxEnergy, 1) : 0;
+  const rad = 0.06 + 0.26 * Math.sqrt(frac);
+  const headLen = Math.min(rad * 2.4 + 0.3, len * 0.45);
+  const shaftLen = len - headLen;
+  const q = new THREE.Quaternion().setFromUnitVectors(V3(0, 1, 0), dir);
+  const bodyMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.32, depthWrite: false });
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, shaftLen, 18, 1, true), bodyMat);
+  shaft.quaternion.copy(q);
+  shaft.position.copy(a).addScaledVector(dir, shaftLen / 2);
+  group.add(shaft);
+  const head = new THREE.Mesh(new THREE.ConeGeometry(rad * 2, headLen, 18), bodyMat);
+  head.quaternion.copy(q);
+  head.position.copy(a).addScaledVector(dir, shaftLen + headLen / 2);
+  group.add(head);
+
+  const nDash = Math.max(3, Math.round(shaftLen / 0.55));
+  const dashGeo = new THREE.CylinderGeometry(rad * 0.75, rad * 0.75, Math.min(0.22, shaftLen / nDash * 0.5), 12);
+  const dashMat = new THREE.MeshBasicMaterial({ color });
+  const dashes = [];
+  for (let i = 0; i < nDash; i++) {
+    const d = new THREE.Mesh(dashGeo, dashMat);
+    d.quaternion.copy(q);
+    group.add(d);
+    dashes.push({ d, f: i / nDash });
+  }
+  if (label) {
+    const lbl = makeLabel3d(label, sub, color, labelSize);
+    const lp = labelPos ? (Array.isArray(labelPos) ? V3(...labelPos) : labelPos) : a.clone().add(V3(0, 0.9, 0));
+    lbl.position.copy(lp);
+    group.add(lbl);
+  }
+  scene.add(group);
+  let active = true;
+  const place = () => dashes.forEach(o => o.d.position.copy(a).addScaledVector(dir, o.f * shaftLen));
+  place();
+  return {
+    group,
+    setActive(v) { active = v; bodyMat.opacity = v ? 0.42 : 0.16; },
+    update(dt) {
+      const speed = (active ? 1.6 : 0.35) / Math.max(shaftLen, 0.5);
+      dashes.forEach(o => { o.f = (o.f + dt * speed) % 1; });
+      place();
+    },
+  };
+}
+
+// Legenda, interruttori e riga informativa sovrapposti alla vista 3D
+function makeOverlay(container, { legend, toggles, info }) {
+  const root = document.createElement('div');
+  root.className = 'v3d-overlay';
+
+  if (legend) {
+    const box = document.createElement('div');
+    box.className = 'v3d-box v3d-legend';
+    const h = document.createElement('h4'); h.textContent = legend.title; box.appendChild(h);
+    (legend.items || []).forEach(it => {
+      const row = document.createElement('div'); row.className = 'v3d-item';
+      const dot = document.createElement('span'); dot.className = 'v3d-dot'; dot.style.background = it.color;
+      const txt = document.createElement('span'); txt.textContent = it.text;
+      row.append(dot, txt); box.appendChild(row);
     });
+    if (legend.gradient) {
+      const bar = document.createElement('div'); bar.className = 'v3d-grad'; bar.style.background = legend.gradient.css;
+      const lbl = document.createElement('div'); lbl.className = 'v3d-grad-lbl';
+      const l1 = document.createElement('span'); l1.textContent = legend.gradient.min;
+      const l2 = document.createElement('span'); l2.textContent = legend.gradient.max;
+      lbl.append(l1, l2); box.append(bar, lbl);
+    }
+    if (legend.note) {
+      const n = document.createElement('div'); n.className = 'v3d-note'; n.textContent = legend.note; box.appendChild(n);
+    }
+    root.appendChild(box);
   }
-  function dispose() {
-    meshes.forEach(({ m }) => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); });
+
+  if (toggles?.length) {
+    const box = document.createElement('div');
+    box.className = 'v3d-box v3d-toggles';
+    toggles.forEach(tg => {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'v3d-toggle'; btn.textContent = tg.label;
+      const apply = () => {
+        const on = VIEW3D_OPTS[tg.key];
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        tg.objs.forEach(o => { if (o) o.visible = on; });
+      };
+      btn.addEventListener('click', () => { VIEW3D_OPTS[tg.key] = !VIEW3D_OPTS[tg.key]; apply(); });
+      apply();
+      box.appendChild(btn);
+    });
+    root.appendChild(box);
   }
-  return { update, dispose };
+
+  const infoBox = document.createElement('div');
+  infoBox.className = 'v3d-box v3d-info';
+  const live = document.createElement('div'); live.className = 'v3d-live';
+  const line = document.createElement('div');
+  infoBox.append(live, line);
+  live.hidden = true;
+  line.textContent = info || '';
+  infoBox.hidden = !info;
+  root.appendChild(infoBox);
+
+  container.appendChild(root);
+  return {
+    setLive(text) { live.hidden = !text; live.textContent = text; infoBox.hidden = !text && !line.textContent; },
+  };
 }
 
 function baseScene(container) {
-  const W = container.clientWidth, H = container.clientHeight || 460;
+  const W = container.clientWidth, H = container.clientHeight || 500;
   const scene    = new THREE.Scene();
   scene.background = new THREE.Color(0x0f172a);
-  scene.fog      = new THREE.FogExp2(0x0f172a, 0.025);
+  scene.fog      = new THREE.FogExp2(0x0f172a, 0.018);
 
-  const cam = new THREE.PerspectiveCamera(52, W/H, 0.1, 100);
+  const cam = new THREE.PerspectiveCamera(50, W/H, 0.1, 120);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(W, H);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
   container.appendChild(renderer.domElement);
 
   const controls = new THREE.OrbitControls(cam, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.07;
   controls.minDistance   = 4;
-  controls.maxDistance   = 28;
+  controls.maxDistance   = 42;
   controls.maxPolarAngle = Math.PI * 0.48;
 
-  scene.add(new THREE.AmbientLight(0x94a3b8, 0.35));
-  const sun = new THREE.DirectionalLight(0xffffff, 0.7);
-  sun.position.set(8, 14, 8); sun.castShadow = true;
+  scene.add(new THREE.AmbientLight(0x94a3b8, 0.5));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.75);
+  sun.position.set(8, 14, 8);
   scene.add(sun);
 
-  const grid = new THREE.GridHelper(30, 30, 0x1e293b, 0x1e293b);
-  grid.position.y = -2.2;
+  const grid = new THREE.GridHelper(36, 36, 0x1e293b, 0x1e293b);
+  grid.position.y = -2.4;
   scene.add(grid);
 
   function onResize() {
-    const W2 = container.clientWidth, H2 = container.clientHeight || 460;
+    const W2 = container.clientWidth, H2 = container.clientHeight || 500;
     cam.aspect = W2/H2; cam.updateProjectionMatrix();
     renderer.setSize(W2, H2);
   }
   window.addEventListener('resize', onResize);
 
-  return { scene, cam, renderer, controls, onResize };
+  return { scene, cam, renderer, controls, onResize, container };
 }
+
+// Su schermi stretti allontana la camera, così l'impianto e le frecce restano nell'inquadratura
+function adattaInquadratura(base, aspRif = 1.45) {
+  const { cam, controls } = base;
+  if (cam.aspect >= aspRif) return;
+  const k = Math.min(2.3, Math.pow(aspRif / cam.aspect, 0.85));
+  cam.position.sub(controls.target).multiplyScalar(k).add(controls.target);
+  cam.lookAt(controls.target);
+}
+
+function disposeScene(scene) {
+  scene.traverse(o => {
+    o.geometry?.dispose?.();
+    const m = o.material;
+    (Array.isArray(m) ? m : [m]).forEach(mm => { if (mm) { mm.map?.dispose?.(); mm.dispose?.(); } });
+  });
+}
+
+function startLoop(base, tick) {
+  const clock = new THREE.Clock();
+  let animId = null;
+  function frame() {
+    animId = requestAnimationFrame(frame);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    tick(dt, clock.elapsedTime);
+    base.controls.update();
+    base.renderer.render(base.scene, base.cam);
+  }
+  frame();
+  return {
+    cam: base.cam, controls: base.controls,
+    dispose() {
+      cancelAnimationFrame(animId);
+      window.removeEventListener('resize', base.onResize);
+      disposeScene(base.scene);
+      base.renderer.dispose(); try { base.renderer.forceContextLoss(); } catch(_) {}
+      base.controls.dispose();
+      base.container.innerHTML = '';
+    },
+  };
+}
+
+const COL = {
+  liquido:  '#3b82f6', liquidoP: '#2563eb', caldo: '#7dd3fc', ebollizione: '#e0f2fe', umido: '#a78bfa',
+  qIn: '#f97316', qOut: '#38bdf8', wOut: '#facc15', wIn: '#cbd5e1', perdite: '#94a3b8',
+};
 
 // ══════════════════════════════════════════════════════════════
 //  RANKINE 3D SCENE
 // ══════════════════════════════════════════════════════════════
 
-function buildRankineScene(container, risultati, colore) {
-  const { scene, cam, renderer, controls, onResize } = baseScene(container);
-  const clock = new THREE.Clock();
-  let animId  = null;
-  const toDispose = [];
+function buildRankineScene(container, risultati) {
+  const base = baseScene(container);
+  const { scene, cam, controls } = base;
+  cam.position.set(0.5, 7.6, 13.6);
+  controls.target.set(0.8, -0.5, 0.6);
+  cam.lookAt(controls.target);
+  adattaInquadratura(base);
 
-  cam.position.set(0, 9, 14);
-  cam.lookAt(0, 0, 0);
+  const par   = risultati?.parametri ?? {};
+  const Pmax  = par.P_caldaia_bar ?? 50;
+  const Pmin  = par.P_condensatore_bar ?? 0.1;
+  const T3    = par.T_vapore_C ?? 400;
+  const Tcond = tSatAcqua(Pmin);
+  const Tevap = tSatAcqua(Pmax);
+  const titolo = risultati?.titolo_uscita_turbina_LP;
+  const E   = bilancioEnergetico(risultati);
+  const cT3 = hexOf(coloreT(T3));
+  const solid = (c, extra = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.7, ...extra });
 
-  const stdMat = (c, e=0, ei=0, r=0.3, m=0.7) =>
-    new THREE.MeshStandardMaterial({ color:c, emissive:e, emissiveIntensity:ei, roughness:r, metalness:m });
-
-  // ── Boiler (left-back) ────────────────────────────────
-  const boilerGeo = new THREE.BoxGeometry(2.4, 4, 2);
-  const boilerMat = stdMat(0xb91c1c, 0x7f1d1d, 0.45, 0.3, 0.5);
-  const boiler    = new THREE.Mesh(boilerGeo, boilerMat);
-  boiler.position.set(-4, 0, -3.5);
-  boiler.castShadow = true;
-  scene.add(boiler);
-  toDispose.push(boilerGeo, boilerMat);
-
-  // Boiler glow
-  const boilerLight = new THREE.PointLight(0xff5500, 3, 6);
-  boilerLight.position.set(-4, 1.5, -3.5);
+  // ── Caldaia: involucro trasparente con serpentina e bruciatore ──
+  makeShell(scene, new THREE.BoxGeometry(2.6, 4.4, 2.2), 0xef4444, 0.14, V3(-4, 0.3, -3.5));
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.1, 18, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xff7a18, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }));
+  flame.position.set(-4, -1.35, -3.5);
+  scene.add(flame);
+  const boilerLight = new THREE.PointLight(0xff6a00, 2.5, 7);
+  boilerLight.position.set(-4, -0.8, -3.5);
   scene.add(boilerLight);
+  const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 1.8, 14), solid(0x374151));
+  chimney.position.set(-4.7, 3.4, -4.2);
+  scene.add(chimney);
 
-  // Chimney
-  const chGeo = new THREE.CylinderGeometry(0.25, 0.3, 2, 12);
-  const chMat = stdMat(0x374151);
-  const ch    = new THREE.Mesh(chGeo, chMat);
-  ch.position.set(-4, 4, -4.2);
-  scene.add(ch);
-  toDispose.push(chGeo, chMat);
+  const coil = curveOf([
+    [-4.4, -1.3, -2.45], [-4.9, -1.15, -3.5], [-3.1, -0.85, -3.5], [-4.9, -0.45, -3.5], [-3.1, -0.05, -3.5],
+    [-4.9, 0.35, -3.5], [-3.1, 0.75, -3.5], [-4.9, 1.15, -3.5], [-3.1, 1.55, -3.5], [-4.6, 1.95, -3.5], [-2.7, 2.0, -3.5],
+  ]);
+  makeGlassPipe(scene, coil, 0.11, 0xe2e8f0, 0.16);
 
-  // ── Turbine + Generator (right-back) ──────────────────
-  const turbGeo = new THREE.CylinderGeometry(1, 1.2, 3, 18);
-  const turbMat = stdMat(0x334155, 0x1e3a8a, 0.1, 0.2, 0.9);
-  const turbine = new THREE.Mesh(turbGeo, turbMat);
-  turbine.rotation.z = Math.PI / 2;
-  turbine.position.set(4.2, 0, -3.5);
-  scene.add(turbine);
-  toDispose.push(turbGeo, turbMat);
-
-  // Turbine rotor (spinning)
-  const rotorGrp = new THREE.Group();
-  rotorGrp.position.set(4.2, 0, -3.5);
-  scene.add(rotorGrp);
-
-  const discGeo = new THREE.CylinderGeometry(0.85, 0.85, 0.25, 18);
-  const discMat = stdMat(0x1d4ed8, 0x1e40af, 0.4, 0.1, 0.95);
-  const disc    = new THREE.Mesh(discGeo, discMat);
-  disc.rotation.z = Math.PI / 2;
-  rotorGrp.add(disc);
-  toDispose.push(discGeo, discMat);
-
-  for (let i = 0; i < 10; i++) {
-    const a    = (i / 10) * Math.PI * 2;
-    const bGeo = new THREE.BoxGeometry(0.08, 0.65, 0.14);
-    const bMat = stdMat(0x60a5fa, 0x3b82f6, 0.2);
-    const b    = new THREE.Mesh(bGeo, bMat);
-    b.position.set(Math.cos(a)*0.5, Math.sin(a)*0.5, 0);
-    b.rotation.z = a;
-    disc.add(b);
-    toDispose.push(bGeo, bMat);
-  }
-
-  // Generator
-  const genGeo = new THREE.CylinderGeometry(0.7, 0.7, 2.2, 16);
-  const genMat = stdMat(0x1e293b, 0, 0, 0.4, 0.8);
-  const gen    = new THREE.Mesh(genGeo, genMat);
-  gen.rotation.z = Math.PI / 2;
-  gen.position.set(6.8, 0, -3.5);
-  scene.add(gen);
-  toDispose.push(genGeo, genMat);
-
-  const shaftGeo = new THREE.CylinderGeometry(0.12, 0.12, 2.2, 8);
-  const shaftMat = stdMat(0xf59e0b, 0, 0, 0.1, 0.95);
-  const shaft    = new THREE.Mesh(shaftGeo, shaftMat);
-  shaft.rotation.z = Math.PI / 2;
-  shaft.position.set(5.5, 0, -3.5);
-  scene.add(shaft);
-  toDispose.push(shaftGeo, shaftMat);
-
-  // ── Condenser (right-front) ───────────────────────────
-  const condGeo = new THREE.BoxGeometry(3.5, 1.8, 2.2);
-  const condMat = stdMat(0x1d4ed8, 0x1e3a8a, 0.12, 0.3, 0.6);
-  const cond    = new THREE.Mesh(condGeo, condMat);
-  cond.position.set(4, -0.8, 3.5);
-  scene.add(cond);
-  toDispose.push(condGeo, condMat);
-
-  // Condenser tubes
-  for (let i = 0; i < 6; i++) {
-    const tGeo = new THREE.CylinderGeometry(0.09, 0.09, 2.3, 8);
-    const tMat = stdMat(0x60a5fa);
-    const t    = new THREE.Mesh(tGeo, tMat);
-    t.rotation.z = Math.PI / 2;
-    t.position.set(2.5 + i * 0.5, -0.8, 3.5);
-    scene.add(t);
-    toDispose.push(tGeo, tMat);
-  }
-
-  // ── Pump (left-front) ─────────────────────────────────
-  const pumpGeo = new THREE.CylinderGeometry(0.65, 0.65, 1.4, 16);
-  const pumpMat = stdMat(0x64748b, 0, 0, 0.4, 0.8);
-  const pump    = new THREE.Mesh(pumpGeo, pumpMat);
-  pump.position.set(-4, -0.7, 3.5);
-  scene.add(pump);
-  toDispose.push(pumpGeo, pumpMat);
-
-  const motorGeo = new THREE.BoxGeometry(0.9, 0.9, 0.9);
-  const motorMat = stdMat(0x374151);
-  const motor    = new THREE.Mesh(motorGeo, motorMat);
-  motor.position.set(-4, 0.5, 3.5);
-  scene.add(motor);
-  toDispose.push(motorGeo, motorMat);
-
-  // ── Labels ────────────────────────────────────────────
-  const eta = risultati?.["rendimento_%"] ?? 0;
-  const lblBoiler = makeLabel3d("CALDAIA", `${risultati?.calore_caldaia_kJkg ?? "—"} kJ/kg`, "#ef4444");
-  lblBoiler.position.set(-4, 3.5, -3.5);
-  scene.add(lblBoiler);
-
-  const lblTurb = makeLabel3d("TURBINA", `W = ${risultati?.lavoro_turbina_kJkg ?? "—"} kJ/kg`, "#60a5fa");
-  lblTurb.position.set(4.2, 3, -3.5);
-  scene.add(lblTurb);
-
-  const lblCond = makeLabel3d("CONDENSATORE", `Q = ${risultati?.calore_ceduto_kJkg ?? "—"} kJ/kg`, "#38bdf8");
-  lblCond.position.set(4, 1.2, 3.5);
-  scene.add(lblCond);
-
-  const lblPump = makeLabel3d("POMPA", `W = ${risultati?.lavoro_pompa_kJkg ?? "—"} kJ/kg`, "#94a3b8");
-  lblPump.position.set(-4, 1.5, 3.5);
-  scene.add(lblPump);
-
-  // ── Pipes ─────────────────────────────────────────────
-  // Hot steam: Boiler → Turbine
-  const steamPts = [
-    new THREE.Vector3(-2.8, 2.2, -3.5),
-    new THREE.Vector3(0, 3.5, -3.5),
-    new THREE.Vector3(2.7, 2.2, -3.5),
-  ];
-  const steamPipe = makePipe(scene, steamPts, 0.2, 0xff4400);
-  toDispose.push(steamPipe);
-
-  // Wet steam: Turbine → Condenser
-  const wetPts = [
-    new THREE.Vector3(4.2, -1.5, -2.8),
-    new THREE.Vector3(5, -1.2, 0),
-    new THREE.Vector3(4, -1.5, 2.4),
-  ];
-  const wetPipe = makePipe(scene, wetPts, 0.17, 0x7c3aed);
-  toDispose.push(wetPipe);
-
-  // Liquid: Condenser → Pump
-  const liqPts = [
-    new THREE.Vector3(2.3, -1.8, 3.5),
-    new THREE.Vector3(0, -2.1, 4),
-    new THREE.Vector3(-3.35, -1.4, 3.5),
-  ];
-  const liqPipe = makePipe(scene, liqPts, 0.13, 0x1d4ed8);
-  toDispose.push(liqPipe);
-
-  // Pressurized water: Pump → Boiler
-  const presPts = [
-    new THREE.Vector3(-4, 0.1, 2.8),
-    new THREE.Vector3(-5.5, 1, 0),
-    new THREE.Vector3(-4.8, 1.5, -2),
-    new THREE.Vector3(-2.8, 1, -3.5),
-  ];
-  const presPipe = makePipe(scene, presPts, 0.13, 0x2563eb);
-  toDispose.push(presPipe);
-
-  // ── Particles ─────────────────────────────────────────
-  const flowSpeed = 0.08 + (eta / 100) * 0.12;
-  const steamP = makeParticles(scene, steamPipe.curve, 10, 0xff6600, 0xfbbf24, 1);
-  const wetP   = makeParticles(scene, wetPipe.curve,   8,  0xa855f7, 0x3b82f6, 0.8);
-  const liqP   = makeParticles(scene, liqPipe.curve,   7,  0x3b82f6, 0x1e40af, 0.7);
-  const presP  = makeParticles(scene, presPipe.curve,  8,  0x1e40af, 0xff6600, 0.7);
-  const allP   = [steamP, wetP, liqP, presP];
-
-  const turbineSpeed = 1.5 + (eta / 100) * 3;
-
-  function animate() {
-    animId = requestAnimationFrame(animate);
-    const dt = clock.getDelta();
-    const t  = clock.getElapsedTime();
-
-    rotorGrp.rotation.x += dt * turbineSpeed;
-    boilerLight.intensity = 2.5 + Math.sin(t * 1.8) * 0.8;
-
-    allP.forEach(p => p.update(dt, flowSpeed));
-    controls.update();
-    renderer.render(scene, cam);
-  }
-  animate();
-
-  return {
-    cam, controls,
-    dispose() {
-      cancelAnimationFrame(animId);
-      window.removeEventListener('resize', onResize);
-      allP.forEach(p => p.dispose());
-      toDispose.forEach(x => x?.dispose?.());
-      renderer.dispose(); try { renderer.forceContextLoss(); } catch(_) {} controls.dispose();
-      container.innerHTML = '';
+  // ── Turbina: involucro trasparente, rotore a tre stadi, generatore ──
+  makeShell(scene, new THREE.CylinderGeometry(1.0, 1.3, 3.0, 28, 1, true), 0x94a3b8, 0.12, V3(4.2, 0, -3.5), [0, 0, Math.PI/2]);
+  const rotor = new THREE.Group();
+  rotor.position.set(4.2, 0, -3.5);
+  scene.add(rotor);
+  [[-0.9, 0.5], [0, 0.65], [0.9, 0.82]].forEach(([dx, bl]) => {
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.2, 14), solid(0x1d4ed8));
+    hub.rotation.z = Math.PI / 2; hub.position.x = dx; rotor.add(hub);
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2;
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, bl, 0.12), solid(0x60a5fa, { emissive: 0x1e3a8a, emissiveIntensity: 0.3 }));
+      blade.position.set(dx, Math.cos(a) * (0.22 + bl/2), Math.sin(a) * (0.22 + bl/2));
+      blade.rotation.x = a;
+      rotor.add(blade);
     }
-  };
+  });
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 5.2, 10), solid(0xf59e0b));
+  shaft.rotation.z = Math.PI / 2; shaft.position.set(5.3, 0, -3.5);
+  scene.add(shaft);
+  const gen = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 2.0, 20), solid(0x1e293b));
+  gen.rotation.z = Math.PI / 2; gen.position.set(6.9, 0, -3.5);
+  scene.add(gen);
+
+  const helix = [];
+  for (let k = 0; k <= 70; k++) {
+    const f = k / 70, ang = f * Math.PI * 3, r = 0.55 + 0.4 * f;
+    helix.push(V3(2.85 + 2.7 * f, r * Math.cos(ang), -3.5 + r * Math.sin(ang)));
+  }
+  const turbPath = new THREE.CatmullRomCurve3(helix);
+
+  // ── Condensatore: involucro trasparente con i tubi dell'acqua di raffreddamento ──
+  makeShell(scene, new THREE.BoxGeometry(3.6, 1.8, 2.2), 0x38bdf8, 0.12, V3(4, -1.0, 3.5));
+  for (let i = 0; i < 6; i++) {
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 8), solid(0x0ea5e9, { emissive: 0x0369a1, emissiveIntensity: 0.4 }));
+    t.rotation.x = Math.PI / 2;
+    t.position.set(2.6 + i * 0.56, -1.0 + (i % 2 ? 0.3 : -0.3), 3.5);
+    scene.add(t);
+  }
+  const condPath = curveOf([[4.9, -0.2, 3.0], [5.5, -0.45, 3.5], [2.5, -0.7, 3.5], [5.5, -1.0, 3.5], [2.5, -1.3, 3.5], [2.6, -1.62, 3.5], [2.05, -1.62, 3.5]]);
+  makeGlassPipe(scene, condPath, 0.12, COL.umido, 0.08);
+
+  // ── Pompa ──
+  makeShell(scene, new THREE.CylinderGeometry(0.65, 0.65, 1.4, 20), 0x94a3b8, 0.3, V3(-4, -1.0, 3.5));
+  const motor = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), solid(0x475569));
+  motor.position.set(-4, 0.15, 3.5);
+  scene.add(motor);
+
+  // ── Tubazioni (il diametro cresce con il volume specifico del fluido) ──
+  const pumpPath = curveOf([[-3.3, -1.25, 3.5], [-3.75, -1.25, 3.5], [-4.05, -1.25, 3.2], [-4.05, -1.25, 2.75]]);
+  const feedPath = curveOf([[-4.05, -1.25, 2.75], [-4.5, -1.5, 1.2], [-4.6, -1.5, -1.0], [-4.4, -1.3, -2.45]]);
+  const steamPath = curveOf([[-2.7, 2.0, -3.5], [-0.6, 3.1, -3.5], [1.6, 2.5, -3.5], [2.45, 1.3, -3.5], [2.85, 0.55, -3.5]]);
+  const lpPath = curveOf([[5.55, -0.95, -3.5], [5.75, -1.7, -2.6], [5.7, -1.6, 0], [5.2, -0.5, 2.1], [4.9, -0.2, 3.0]]);
+  const liqPath = curveOf([[2.05, -1.62, 3.5], [0.2, -1.95, 3.9], [-2.0, -1.75, 3.7], [-3.3, -1.25, 3.5]]);
+  makeGlassPipe(scene, feedPath, 0.14, COL.liquidoP, 0.22);
+  makeGlassPipe(scene, steamPath, 0.2, cT3, 0.2);
+  makeGlassPipe(scene, lpPath, 0.32, COL.umido, 0.18);
+  makeGlassPipe(scene, liqPath, 0.14, COL.liquido, 0.22);
+
+  // ── Il fluido: un unico circuito chiuso 1 → 2 → 3 → 4 → 1 ──
+  const sL = 0.085, sV = 0.13;
+  const evap = Tevap !== null;
+  const circuito = [
+    { curve: pumpPath,  speed: 0.75, c0: COL.liquido,  c1: COL.liquidoP, s0: sL },
+    { curve: feedPath,  speed: 0.75, c0: COL.liquidoP, s0: sL },
+    ...(evap ? [
+      { curve: coil, u0: 0,    u1: 0.3,  speed: 0.8, c0: COL.liquidoP,    c1: COL.caldo,       s0: sL },
+      { curve: coil, u0: 0.3,  u1: 0.74, speed: 1.4, c0: COL.ebollizione, c1: COL.ebollizione, s0: sL, s1: sV },
+      { curve: coil, u0: 0.74, u1: 1,    speed: 2.4, c0: COL.ebollizione, c1: cT3,             s0: sV },
+    ] : [
+      { curve: coil, u0: 0,    u1: 0.55, speed: 0.9, c0: COL.liquidoP, c1: COL.caldo, s0: sL, s1: 0.1 },
+      { curve: coil, u0: 0.55, u1: 1,    speed: 2.0, c0: COL.caldo,    c1: cT3,       s0: 0.1, s1: sV },
+    ]),
+    { curve: steamPath, speed: 2.8, c0: cT3, s0: sV },
+    { curve: turbPath,  speed: 3.2, c0: cT3, c1: COL.umido, s0: sV, s1: 0.14 },
+    { curve: lpPath,    speed: 3.4, c0: COL.umido, s0: 0.14 },
+    { curve: condPath, u0: 0,   u1: 0.5, speed: 2.0, c0: COL.umido, c1: '#8b9cf6', s0: 0.14, s1: 0.11 },
+    { curve: condPath, u0: 0.5, u1: 1,   speed: 0.9, c0: '#8b9cf6', c1: COL.liquido, s0: 0.11, s1: sL },
+    { curve: liqPath,   speed: 0.75, c0: COL.liquido, s0: sL },
+  ];
+  const flows = [makeFlow(scene, circuito, { count: 200, period: 16 })];
+
+  // Fumi dal camino (verso l'ambiente)
+  flows.push(makeFlow(scene, [{
+    curve: curveOf([[-4.7, 4.35, -4.2], [-4.5, 5.5, -4.5], [-4.0, 7.0, -5.2]]),
+    speed: 1, c0: '#64748b', c1: '#334155', s0: 0.1, s1: 0.32, o0: 0.75, o1: 0,
+  }], { count: 18, period: 4 }));
+
+  // ── Etichette dei componenti ──
+  const nomi = new THREE.Group(); scene.add(nomi);
+  const nome = (t, s, c, p, size = 0.68) => { const l = makeLabel3d(t, s, c, size); l.position.copy(p); nomi.add(l); };
+  nome('CALDAIA', evap ? `evapora a ${fmtT(Tevap)}` : 'fluido supercritico: niente ebollizione', '#f87171', V3(-4, 3.3, -2.2));
+  nome('TURBINA', `espansione ${fmtP(Pmax)} → ${fmtP(Pmin)}`, '#93c5fd', V3(4.2, 1.95, -3.5));
+  nome('GENERATORE', null, '#cbd5e1', V3(6.9, 1.15, -3.5), 0.55);
+  nome('CONDENSATORE', `condensa a ${fmtT(Tcond)}`, '#7dd3fc', V3(3.6, -2.75, 4.6), 0.58);
+  nome('POMPA', `${fmtP(Pmin)} → ${fmtP(Pmax)}`, '#cbd5e1', V3(-2.3, 0.45, 3.6), 0.58);
+
+  // ── Stati del ciclo ──
+  const stati = new THREE.Group(); scene.add(stati);
+  const stato = (n, title, sub, c, p) => { const b = makeStateBadge(n, title, sub, c); b.position.copy(p); stati.add(b); };
+  stato(1, fmtT(Tcond), `liquido saturo · ${fmtP(Pmin)}`, COL.liquido, V3(0.2, -0.95, 4.0));
+  stato(2, fmtT(Tcond), `liquido compresso · ${fmtP(Pmax)}`, COL.liquidoP, V3(-6.0, -0.5, 1.0));
+  const T3sat = evap && T3 - Tevap < 1;
+  stato(3, fmtT(T3), `${T3sat ? 'vapore saturo' : (evap ? 'vapore surriscaldato' : 'fluido supercritico')} · ${fmtP(Pmax)}`, cT3, V3(-0.5, 3.95, -3.5));
+  stato(4, fmtT(Tcond), titolo != null ? `vapore umido x = ${fmtNum(titolo, 2)} · ${fmtP(Pmin)}` : `vapore umido · ${fmtP(Pmin)}`, COL.umido, V3(7.7, -1.45, -2.2));
+
+  // ── Scambi con l'esterno ──
+  const scambi = new THREE.Group(); scene.add(scambi);
+  const arrows = [];
+  const maxE = E.qIn ?? 1;
+  const freccia = o => { const a = makeEnergyArrow(scambi, { maxEnergy: maxE, ...o }); arrows.push(a); return a; };
+  const conReheat = typeof risultati?.calore_reheat_kJkg === 'number';
+  freccia({ from: [-9.6, -1.35, -3.5], to: [-5.35, -1.35, -3.5], color: COL.qIn, energy: E.qIn,
+    label: `Q₁ = ${fmtE(E.qIn)}`, sub: conReheat ? 'combustibile (caldaia + risurriscaldamento)' : 'calore dal combustibile', labelPos: [-9.6, -0.15, -3.5] });
+  freccia({ from: [8.0, 0, -3.5], to: [11.3, 0, -3.5], color: COL.wOut, energy: E.wOut,
+    label: `W = ${fmtE(E.wOut)}`, sub: 'turbina → elettricità alla rete', labelPos: [10.6, 1.25, -3.5] });
+  freccia({ from: [5.9, -1.0, 3.5], to: [9.6, -1.0, 3.5], color: COL.qOut, energy: E.qOut,
+    label: `Q₂ = ${fmtE(E.qOut)}`, sub: "ceduto all'acqua di raffreddamento", labelPos: [8.4, 0.2, 3.5], labelSize: 0.62 });
+  freccia({ from: [-4, 2.9, 3.5], to: [-4, 0.65, 3.5], color: COL.wIn, energy: E.wIn,
+    label: `W = ${fmtE(E.wIn)}`, sub: 'assorbito dalla pompa', labelPos: [-2.3, 2.3, 3.6], labelSize: 0.58 });
+
+  makeOverlay(container, {
+    legend: {
+      title: 'Stato del fluido (acqua)',
+      items: [
+        { color: COL.liquido, text: 'liquido' },
+        { color: COL.ebollizione, text: 'in ebollizione' },
+        { color: cT3, text: 'vapore surriscaldato' },
+        { color: COL.umido, text: 'vapore umido (liquido + vapore)' },
+      ],
+      note: 'Puntini fitti = liquido denso e lento; radi = vapore leggero e veloce (stessa portata).',
+    },
+    toggles: [
+      { key: 'stati',  label: 'Stati 1–4', objs: [stati] },
+      { key: 'scambi', label: "Scambi con l'esterno", objs: [scambi] },
+      { key: 'nomi',   label: 'Nomi componenti', objs: [nomi] },
+    ],
+    info: E.qIn != null ? `Bilancio: Q₁ ${fmtNum(E.qIn)} = lavoro netto ${fmtNum(E.wNet)} + Q₂ ${fmtNum(E.qOut)} kJ/kg · η = ${fmtNum(risultati?.['rendimento_%'], 1)} %` : '',
+  });
+
+  return startLoop(base, (dt, t) => {
+    rotor.rotation.x += dt * 4;
+    const fl = 1 + Math.sin(t * 9) * 0.08 + Math.sin(t * 23) * 0.05;
+    flame.scale.set(fl, 1 + Math.sin(t * 13) * 0.12, fl);
+    boilerLight.intensity = 2.2 + Math.sin(t * 7) * 0.5;
+    flows.forEach(f => f.update(dt));
+    arrows.forEach(a => a.update(dt));
+  });
 }
 
 // ══════════════════════════════════════════════════════════════
 //  BRAYTON 3D SCENE
 // ══════════════════════════════════════════════════════════════
 
-function buildBraytonScene(container, risultati, colore) {
-  const { scene, cam, renderer, controls, onResize } = baseScene(container);
-  const clock = new THREE.Clock();
-  let animId  = null;
-  const toDispose = [];
+function buildBraytonScene(container, risultati) {
+  const base = baseScene(container);
+  const { scene, cam, controls } = base;
+  cam.position.set(0.8, 5.6, 14.6);
+  controls.target.set(1.3, 1.3, 0);
+  cam.lookAt(controls.target);
+  adattaInquadratura(base);
 
-  cam.position.set(0, 7, 16);
-  cam.lookAt(0, 0, 0);
+  const par = risultati?.parametri ?? {};
+  const beta = par.rapporto_compressione ?? 10;
+  const T1 = par.T_ingresso_C ?? 25;
+  const T2 = risultati?.T2_uscita_compressore_C ?? risultati?.T3_uscita_compressori_C ?? T1;
+  const T3 = par.T_max_C ?? 1200;
+  const T4 = risultati?.T4_uscita_turbina_C ?? risultati?.T6_uscita_turbina_LP_C ?? T3;
+  const Tex = risultati?.T_scarico_finale_C ?? T4;
+  const E = bilancioEnergetico(risultati);
+  const c = T => hexOf(coloreT(T));
+  const solid = (col, extra = {}) => new THREE.MeshStandardMaterial({ color: col, roughness: 0.3, metalness: 0.8, ...extra });
 
-  const stdMat = (c, e=0, ei=0, r=0.3, m=0.8) =>
-    new THREE.MeshStandardMaterial({ color:c, emissive:e, emissiveIntensity:ei, roughness:r, metalness:m });
+  const shaftM = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 13.4, 10), solid(0xf59e0b));
+  shaftM.rotation.z = Math.PI / 2; shaftM.position.set(1.0, 0, 0);
+  scene.add(shaftM);
 
-  // Shaft (horizontal, along X axis)
-  const shaftGeo = new THREE.CylinderGeometry(0.12, 0.12, 14, 8);
-  const shaftMat = stdMat(0xf59e0b, 0, 0, 0.1, 0.95);
-  const shaftMesh = new THREE.Mesh(shaftGeo, shaftMat);
-  shaftMesh.rotation.z = Math.PI / 2;
-  shaftMesh.position.set(0, 0, 0);
-  scene.add(shaftMesh);
-  toDispose.push(shaftGeo, shaftMat);
+  // Bocca di aspirazione, compressore (si restringe), combustore, turbina (si allarga)
+  makeShell(scene, new THREE.CylinderGeometry(1.9, 1.4, 1.2, 28, 1, true), 0x94a3b8, 0.1, V3(-5.75, 0, 0), [0, 0, Math.PI/2]);
+  makeShell(scene, new THREE.CylinderGeometry(1.4, 0.95, 3.0, 28, 1, true), 0x94a3b8, 0.12, V3(-3.65, 0, 0), [0, 0, Math.PI/2]);
+  makeShell(scene, new THREE.CylinderGeometry(1.25, 1.25, 3.4, 28, 1, true), 0xef4444, 0.14, V3(0, 0, 0), [0, 0, Math.PI/2]);
+  makeShell(scene, new THREE.CylinderGeometry(0.95, 1.45, 3.0, 28, 1, true), 0x94a3b8, 0.12, V3(3.6, 0, 0), [0, 0, Math.PI/2]);
+  makeShell(scene, new THREE.CylinderGeometry(1.45, 0.9, 1.4, 28, 1, true), 0x94a3b8, 0.1, V3(5.8, 0, 0), [0, 0, Math.PI/2]);
+  makeShell(scene, new THREE.CylinderGeometry(0.85, 0.9, 3.6, 24, 1, true), 0x64748b, 0.14, V3(6.75, 1.6, 0));
 
-  // ── Air intake (left) ─────────────────────────────────
-  const intakeGeo = new THREE.CylinderGeometry(1.4, 1.0, 1.5, 16, 1, true);
-  const intakeMat = stdMat(0x334155, 0, 0, 0.5, 0.6);
-  const intake    = new THREE.Mesh(intakeGeo, intakeMat);
-  intake.rotation.z = Math.PI / 2;
-  intake.position.set(-6, 0, 0);
-  scene.add(intake);
-  toDispose.push(intakeGeo, intakeMat);
+  const rotori = [];
+  const stadi = (x0, dir, lens) => {
+    const g = new THREE.Group(); g.position.set(x0, 0, 0); scene.add(g); rotori.push({ g, dir });
+    lens.forEach((bl, j) => {
+      for (let i = 0; i < 12; i++) {
+        const a = i / 12 * Math.PI * 2;
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, bl, 0.16), solid(0x93c5fd, { emissive: 0x1e3a8a, emissiveIntensity: 0.3 }));
+        b.position.set(j * 1.0 - 1.0, Math.cos(a) * (0.2 + bl/2), Math.sin(a) * (0.2 + bl/2));
+        b.rotation.x = a;
+        g.add(b);
+      }
+    });
+  };
+  stadi(-3.65, 1, [0.95, 0.78, 0.6]);
+  stadi(3.6, -1, [0.6, 0.78, 0.95]);
 
-  // ── Compressor ────────────────────────────────────────
-  const compGeo = new THREE.CylinderGeometry(1.0, 1.5, 3, 18);
-  const compMat = stdMat(0x475569, 0x1e293b, 0.05, 0.2, 0.9);
-  const comp    = new THREE.Mesh(compGeo, compMat);
-  comp.rotation.z = Math.PI / 2;
-  comp.position.set(-3.5, 0, 0);
-  scene.add(comp);
-  toDispose.push(compGeo, compMat);
-
-  // Compressor rotor
-  const compRotor = new THREE.Group();
-  compRotor.position.set(-3.5, 0, 0);
-  scene.add(compRotor);
-
-  for (let i = 0; i < 12; i++) {
-    const a   = (i / 12) * Math.PI * 2;
-    const bGeo = new THREE.BoxGeometry(0.06, 0.9, 0.18);
-    const bMat = stdMat(0x93c5fd, 0x3b82f6, 0.15);
-    const b   = new THREE.Mesh(bGeo, bMat);
-    b.position.set(0, Math.cos(a) * 0.55, Math.sin(a) * 0.55);
-    b.rotation.x = a;
-    compRotor.add(b);
-    toDispose.push(bGeo, bMat);
-  }
-
-  // ── Combustion chamber ────────────────────────────────
-  const combGeo = new THREE.CylinderGeometry(1.3, 1.3, 3.5, 20);
-  const combMat = stdMat(0x7f1d1d, 0xb91c1c, 0.5, 0.5, 0.4);
-  const comb    = new THREE.Mesh(combGeo, combMat);
-  comb.rotation.z = Math.PI / 2;
-  comb.position.set(0, 0, 0);
-  scene.add(comb);
-  toDispose.push(combGeo, combMat);
-
-  // Combustion light
-  const combLight = new THREE.PointLight(0xff6600, 4, 8);
-  combLight.position.set(0, 0, 0);
+  const flameCore = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.25, 2.6, 18, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xff8a1f, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }));
+  flameCore.rotation.z = Math.PI / 2;
+  scene.add(flameCore);
+  const combLight = new THREE.PointLight(0xff6600, 3, 7);
   scene.add(combLight);
 
-  // Combustion window (orange ring)
-  const wGeo = new THREE.TorusGeometry(1.1, 0.12, 10, 24);
-  const wMat = stdMat(0xfbbf24, 0xf59e0b, 1, 0.1, 0.3);
-  for (let i = -1; i <= 1; i++) {
-    const w = new THREE.Mesh(wGeo, wMat);
-    w.rotation.y = Math.PI / 2;
-    w.position.set(i * 1.1, 0, 0);
-    scene.add(w);
-  }
-  toDispose.push(wGeo, wMat);
-
-  // ── Turbine ───────────────────────────────────────────
-  const turbGeo = new THREE.CylinderGeometry(1.5, 1.1, 3, 18);
-  const turbMat = stdMat(0x334155, 0x1e3a8a, 0.08, 0.2, 0.9);
-  const turb    = new THREE.Mesh(turbGeo, turbMat);
-  turb.rotation.z = Math.PI / 2;
-  turb.position.set(3.5, 0, 0);
-  scene.add(turb);
-  toDispose.push(turbGeo, turbMat);
-
-  const turbRotor = new THREE.Group();
-  turbRotor.position.set(3.5, 0, 0);
-  scene.add(turbRotor);
-
-  for (let i = 0; i < 14; i++) {
-    const a   = (i / 14) * Math.PI * 2;
-    const bGeo = new THREE.BoxGeometry(0.06, 1.0, 0.2);
-    const bMat = stdMat(0x60a5fa, 0x3b82f6, 0.2);
-    const b   = new THREE.Mesh(bGeo, bMat);
-    b.position.set(0, Math.cos(a) * 0.65, Math.sin(a) * 0.65);
-    b.rotation.x = a;
-    turbRotor.add(b);
-    toDispose.push(bGeo, bMat);
-  }
-
-  // Generator
-  const genGeo = new THREE.CylinderGeometry(0.9, 0.9, 2, 16);
-  const genMat = stdMat(0x1e293b, 0, 0, 0.4, 0.8);
-  const gen    = new THREE.Mesh(genGeo, genMat);
-  gen.rotation.z = Math.PI / 2;
-  gen.position.set(6.2, 0, 0);
+  const gen = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 2.0, 20), solid(0x1e293b, { metalness: 0.6 }));
+  gen.rotation.z = Math.PI / 2; gen.position.set(8.6, 0, 0);
   scene.add(gen);
-  toDispose.push(genGeo, genMat);
 
-  // ── Exhaust ───────────────────────────────────────────
-  const exGeo = new THREE.CylinderGeometry(0.8, 1.1, 1.5, 14, 1, true);
-  const exMat = stdMat(0x374151, 0, 0, 0.6, 0.5);
-  const ex    = new THREE.Mesh(exGeo, exMat);
-  ex.rotation.z = Math.PI / 2;
-  ex.position.set(5.5, 0, 0);
-  scene.add(ex);
-  toDispose.push(exGeo, exMat);
-
-  // ── Labels ────────────────────────────────────────────
-  const eta = risultati?.["rendimento_%"] ?? 0;
-  const lComp = makeLabel3d("COMPRESSORE", `rc = ${risultati?.parametri?.rapporto_compressione ?? "—"}`, "#93c5fd");
-  lComp.position.set(-3.5, 3, 0);
-  scene.add(lComp);
-
-  const lComb = makeLabel3d("COMBUSTIONE", `T = ${risultati?.parametri?.T_max_C ?? "—"}°C`, "#fbbf24");
-  lComb.position.set(0, 4.9, 0);
-  scene.add(lComb);
-
-  const lTurb = makeLabel3d("TURBINA", `η = ${eta}%`, "#60a5fa");
-  lTurb.position.set(3.5, 3, 0);
-  scene.add(lTurb);
-
-  // ── Duct pipes ────────────────────────────────────────
-  const duct1 = makePipe(scene, [
-    new THREE.Vector3(-5, 0, 0),
-    new THREE.Vector3(-5, 0, 0),
-  ], 0.98, 0x475569, 0.5);
-
-  // Air flow particles: intake → compressor → comb → turbine → exhaust
-  const airPath = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-8, 0, 0),
-    new THREE.Vector3(-5, 0, 0),
-    new THREE.Vector3(-2, 0, 0),
-    new THREE.Vector3(0,  0, 0),
-    new THREE.Vector3(2,  0, 0),
-    new THREE.Vector3(5,  0, 0),
-    new THREE.Vector3(7.5, 0, 0),
-  ]);
-  const airP = makeParticles(scene, airPath, 20, 0x93c5fd, 0xff6600, 0.12);
-
-  // Exhaust particles going up
-  const exPath = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(5.5, 0.7, 0),
-    new THREE.Vector3(5.5, 2, 0),
-    new THREE.Vector3(5.5, 3.5, 0),
-    new THREE.Vector3(5.5, 5, 0),
-  ]);
-  const exP = makeParticles(scene, exPath, 8, 0xfbbf24, 0x475569, 0.15);
-  const allP = [airP, exP];
-
-  const omega = 2 + (eta / 100) * 4;
-
-  function animate() {
-    animId = requestAnimationFrame(animate);
-    const dt = clock.getDelta();
-    const t  = clock.getElapsedTime();
-
-    compRotor.rotation.x += dt * omega;
-    turbRotor.rotation.x -= dt * omega;
-
-    combLight.intensity = 3 + Math.sin(t * 3) * 1;
-    comb.material.emissiveIntensity = 0.4 + Math.sin(t * 2.5) * 0.15;
-
-    allP.forEach(p => p.update(dt, 1));
-    controls.update();
-    renderer.render(scene, cam);
+  // ── Filetti d'aria: dall'ambiente, attraverso la macchina, al camino e di nuovo in atmosfera ──
+  const flows = [];
+  const K = 6;
+  for (let k = 0; k < K; k++) {
+    const phi = k / K * Math.PI * 2;
+    const ring = (x, r, a) => V3(x, r * Math.cos(a), r * Math.sin(a));
+    const spiral = (x0, x1, r0, r1, a0, turns, n) => {
+      const pts = [];
+      for (let i = 0; i <= n; i++) { const f = i / n; pts.push(ring(x0 + (x1 - x0) * f, r0 + (r1 - r0) * f, a0 + turns * Math.PI * 2 * f)); }
+      return new THREE.CatmullRomCurve3(pts);
+    };
+    const aIn = new THREE.CatmullRomCurve3([ring(-11.5, 3.4, phi), ring(-9.2, 2.7, phi), ring(-7.4, 1.95, phi), ring(-6.35, 1.3, phi)]);
+    const comp = spiral(-6.35, -2.15, 1.3, 0.72, phi, 1, 24);
+    const aC = phi + Math.PI * 2;
+    const comb = spiral(-2.15, 2.1, 0.72, 0.88, aC, 0.25, 10);
+    const aT = aC + Math.PI * 0.5;
+    const turb = spiral(2.1, 5.1, 0.82, 1.25, aT, -1, 24);
+    const aE = aT - Math.PI * 2;
+    const exhaust = new THREE.CatmullRomCurve3([
+      ring(5.1, 1.25, aE), V3(5.8, 0.15 + 0.7 * Math.cos(aE), 0.7 * Math.sin(aE)),
+      V3(6.75 + 0.45 * Math.cos(phi), 1.0, 0.45 * Math.sin(phi)),
+      V3(6.75 + 0.5 * Math.cos(phi), 2.4, 0.5 * Math.sin(phi)),
+      V3(6.75 + 0.55 * Math.cos(phi), 3.4, 0.55 * Math.sin(phi)),
+    ]);
+    const plume = new THREE.CatmullRomCurve3([
+      V3(6.75 + 0.55 * Math.cos(phi), 3.4, 0.55 * Math.sin(phi)),
+      V3(6.75 + 1.1 * Math.cos(phi), 5.0, 1.1 * Math.sin(phi) + 0.4),
+      V3(6.75 + 1.9 * Math.cos(phi), 6.8, 1.9 * Math.sin(phi) + 1.0),
+    ]);
+    flows.push(makeFlow(scene, [
+      { curve: aIn,     speed: 1.6, c0: c(T1), s0: 0.1, o0: 0, o1: 1 },
+      { curve: comp,    speed: 1.1, c0: c(T1), c1: c(T2), s0: 0.1, s1: 0.085 },
+      { curve: comb,    speed: 1.9, c0: c(T2), c1: c(T3), s0: 0.085, s1: 0.12 },
+      { curve: turb,    speed: 3.0, c0: c(T3), c1: c(T4), s0: 0.12, s1: 0.13 },
+      { curve: exhaust, speed: 2.6, c0: c(T4), c1: c(Tex), s0: 0.13 },
+      { curve: plume,   speed: 2.0, c0: c(Tex), c1: '#64748b', s0: 0.13, s1: 0.2, o0: 1, o1: 0 },
+    ], { count: 28, period: 9 }));
   }
-  animate();
 
-  return {
-    cam, controls,
-    dispose() {
-      cancelAnimationFrame(animId);
-      window.removeEventListener('resize', onResize);
-      allP.forEach(p => p.dispose());
-      toDispose.forEach(x => x?.dispose?.());
-      renderer.dispose(); try { renderer.forceContextLoss(); } catch(_) {} controls.dispose();
-      container.innerHTML = '';
-    }
-  };
+  // ── Etichette dei componenti (sotto la macchina) ──
+  const nomi = new THREE.Group(); scene.add(nomi);
+  const nome = (t, s, col, p, size = 0.62) => { const l = makeLabel3d(t, s, col, size); l.position.copy(p); nomi.add(l); };
+  nome('COMPRESSORE', `β = ${fmtNum(beta)}`, '#93c5fd', V3(-3.65, -2.25, 0.6));
+  nome('COMBUSTORE', `T max ${fmtT(T3)}`, '#fbbf24', V3(0, -2.25, 0.6));
+  nome('TURBINA', `${fmtP(beta)} → 1 bar`, '#93c5fd', V3(3.6, -2.25, 0.6));
+  nome('GENERATORE', null, '#cbd5e1', V3(8.6, -1.6, 0.6), 0.52);
+
+  // ── Stati del ciclo (sopra la macchina) ──
+  const stati = new THREE.Group(); scene.add(stati);
+  const stato = (n, title, sub, col, p) => { const b = makeStateBadge(n, title, sub, col, 0.6); b.position.copy(p); stati.add(b); };
+  stato(1, fmtT(T1), 'aria ambiente · 1 bar', c(T1), V3(-6.6, 2.4, 0));
+  stato(2, fmtT(T2), `aria compressa · ${fmtP(beta)}`, c(T2), V3(-2.4, 2.4, 0));
+  stato(3, fmtT(T3), `gas combusti · ${fmtP(beta)}`, c(T3), V3(2.3, 2.4, 0));
+  stato(4, fmtT(T4), Tex !== T4 ? `uscita turbina · al camino ${fmtT(Tex)}` : 'gas di scarico · 1 bar', c(T4), V3(4.3, 4.1, 0));
+
+  // ── Scambi con l'esterno ──
+  const scambi = new THREE.Group(); scene.add(scambi);
+  const arrows = [];
+  const maxE = E.qIn ?? 1;
+  const freccia = o => { const a = makeEnergyArrow(scambi, { maxEnergy: maxE, ...o }); arrows.push(a); return a; };
+  freccia({ from: [0, 5.0, -1.6], to: [0, 1.35, -0.3], color: COL.qIn, energy: E.qIn,
+    label: `Q₁ = ${fmtE(E.qIn)}`, sub: 'combustibile bruciato in camera', labelPos: [0, 5.7, -1.6] });
+  freccia({ from: [6.75, 3.7, 0], to: [6.75, 6.2, 0], color: COL.qOut, energy: E.qOut,
+    label: `Q₂ = ${fmtE(E.qOut)}`, sub: 'gas caldi scaricati in atmosfera', labelPos: [6.75, 6.9, 0] });
+  freccia({ from: [8.6, 1.0, 0], to: [8.6, 3.7, 0], color: COL.wOut, energy: E.wNet,
+    label: `W netto = ${fmtE(E.wNet)}`, sub: E.wOut != null && E.wIn != null ? `turbina ${fmtNum(E.wOut)} − compressore ${fmtNum(E.wIn)}` : 'elettricità alla rete',
+    labelPos: [9.6, 4.4, 0] });
+
+  makeOverlay(container, {
+    legend: {
+      title: 'Temperatura del gas',
+      gradient: { css: gradienteCSS(Math.min(T1, 20), Math.max(T3, 400)), min: fmtT(Math.min(T1, 20)), max: fmtT(Math.max(T3, 400)) },
+      note: "Ciclo aperto: l'aria entra dall'ambiente e i gas caldi tornano in atmosfera. Puntini fitti = gas compresso, radi = gas espanso.",
+    },
+    toggles: [
+      { key: 'stati',  label: 'Stati 1–4', objs: [stati] },
+      { key: 'scambi', label: "Scambi con l'esterno", objs: [scambi] },
+      { key: 'nomi',   label: 'Nomi componenti', objs: [nomi] },
+    ],
+    info: E.qIn != null ? `Bilancio: Q₁ ${fmtNum(E.qIn)} = lavoro netto ${fmtNum(E.wNet)} + Q₂ ${fmtNum(E.qOut)} kJ/kg · η = ${fmtNum(risultati?.['rendimento_%'], 1)} %` : '',
+  });
+
+  return startLoop(base, (dt, t) => {
+    rotori.forEach(({ g, dir }) => { g.rotation.x += dt * 5 * dir; });
+    combLight.intensity = 2.6 + Math.sin(t * 8) * 0.7;
+    flameCore.material.opacity = 0.38 + Math.sin(t * 11) * 0.08;
+    flows.forEach(f => f.update(dt));
+    arrows.forEach(a => a.update(dt));
+  });
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -737,234 +984,218 @@ function buildBraytonScene(container, risultati, colore) {
 // ══════════════════════════════════════════════════════════════
 
 function buildPistonScene(container, risultati, cicloId) {
-  const { scene, cam, renderer, controls, onResize } = baseScene(container);
-  const clock = new THREE.Clock();
-  let animId  = null;
-  const toDispose = [];
-
-  cam.position.set(4.5, 4, 9);
-  cam.lookAt(0, 1, 0);
-  controls.target.set(0, 1, 0);
+  const base = baseScene(container);
+  const { scene, cam, controls } = base;
+  cam.position.set(5.4, 4.3, 10.6);
+  controls.target.set(0.5, 1.5, 0);
+  cam.lookAt(controls.target);
+  adattaInquadratura(base, 1.3);
 
   const isDiesel = cicloId === 'diesel';
-  const eta = isDiesel
-    ? (risultati?.["rendimento_reale_%"] ?? 50)
-    : (risultati?.["rendimento_reale_%"] ?? 35);
+  const par = risultati?.parametri ?? {};
+  const rc  = par.rapporto_compressione ?? (isDiesel ? 18 : 10);
+  const T1  = par.T_ingresso_C ?? 25;
+  const T2  = risultati?.T2_fine_compressione_C ?? T1;
+  const T3  = risultati?.T3_post_combustione_C ?? par.T_max_C ?? T2;
+  const T4  = risultati?.T4_fine_espansione_C ?? T1;
+  const rco = risultati?.rapporto_cutoff ?? 1;
+  const eta = risultati?.['rendimento_reale_%'] ?? null;
+  const E = bilancioEnergetico(risultati);
+  const K = T => T + 273.15, g1 = 0.4;
+  const solid = (col, extra = {}) => new THREE.MeshStandardMaterial({ color: col, roughness: 0.3, metalness: 0.8, ...extra });
 
-  const stdMat = (c, e=0, ei=0, r=0.3, m=0.8) =>
-    new THREE.MeshStandardMaterial({ color:c, emissive:e, emissiveIntensity:ei, roughness:r, metalness:m });
+  const r = 0.75, L = 2.6, B = 0.85, crankY = -1.8;
+  const stroke = 2 * r;
+  const topTDC = crankY + L + r + 0.3;                 // cielo del pistone al punto morto superiore
+  const clearance = Math.max(stroke / (rc - 1), 0.12); // lo spazio morto rispetta il rapporto di compressione
+  const headB = topTDC + clearance;                    // faccia inferiore della testata
+  const boreBottom = crankY + L - r - 0.6;
 
-  const r  = 0.75;  // crank radius
-  const L  = 2.6;   // connecting rod length
-  const B  = 0.85;  // bore (cylinder radius)
-  const crankY = -1.8;
-
-  // ── Cylinder block ────────────────────────────────────
-  const blockGeo = new THREE.BoxGeometry(B*3.5, 2.5, B*3.5);
-  const blockMat = stdMat(0x1e293b, 0, 0, 0.4, 0.8);
-  const block    = new THREE.Mesh(blockGeo, blockMat);
+  // ── Basamento, cilindro trasparente, testata ──
+  const block = new THREE.Mesh(new THREE.BoxGeometry(B * 3.5, 2.5, B * 3.5), solid(0x1e293b, { metalness: 0.6 }));
   block.position.set(0, crankY - 1.4, 0);
   scene.add(block);
-  toDispose.push(blockGeo, blockMat);
-
-  // Cylinder bore (transparent)
-  const boreGeo = new THREE.CylinderGeometry(B, B, 4.5, 24, 1, true);
-  const boreMat = new THREE.MeshStandardMaterial({
-    color: 0x64748b, transparent: true, opacity: 0.22,
-    roughness: 0.1, metalness: 0.9, side: THREE.DoubleSide,
-  });
-  const bore = new THREE.Mesh(boreGeo, boreMat);
-  bore.position.set(0, crankY + L - 0.25, 0);
-  scene.add(bore);
-  toDispose.push(boreGeo, boreMat);
-
-  // Bore outer walls
-  const outerGeo = new THREE.CylinderGeometry(B + 0.18, B + 0.18, 4.5, 24, 1, true);
-  const outerMat = stdMat(0x334155, 0, 0, 0.35, 0.85);
-  const outer    = new THREE.Mesh(outerGeo, outerMat);
-  outer.position.copy(bore.position);
-  scene.add(outer);
-  toDispose.push(outerGeo, outerMat);
-
-  // Cylinder head
-  const headGeo = new THREE.CylinderGeometry(B + 0.18, B + 0.18, 0.35, 24);
-  const headMat = stdMat(0x475569, 0, 0, 0.3, 0.9);
-  const head    = new THREE.Mesh(headGeo, headMat);
-  head.position.set(0, crankY + L + 2 + 0.17, 0);
+  const boreH = headB - boreBottom;
+  makeShell(scene, new THREE.CylinderGeometry(B + 0.12, B + 0.12, boreH, 32, 1, true), 0x94a3b8, 0.12, V3(0, boreBottom + boreH / 2, 0));
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(B + 0.2, B + 0.2, 0.35, 32), solid(0x475569));
+  head.position.set(0, headB + 0.175, 0);
   scene.add(head);
-  toDispose.push(headGeo, headMat);
 
-  // Valves
-  const valveGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.55, 10);
-  const intakeValveMat = stdMat(0x3b82f6, 0, 0, 0.2, 0.9);
-  const exhValveMat   = stdMat(0xef4444, 0, 0, 0.2, 0.9);
+  const valveGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.6, 10);
+  const intakeValve = new THREE.Mesh(valveGeo, solid(0x3b82f6));
+  const exhValve = new THREE.Mesh(valveGeo, solid(0xef4444));
+  scene.add(intakeValve, exhValve);
+  const plug = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.6, 10), solid(isDiesel ? 0x111827 : 0xe5e7eb));
+  plug.position.set(0, headB + 0.3, 0);
+  scene.add(plug);
 
-  const intakeValve = new THREE.Mesh(valveGeo, intakeValveMat);
-  intakeValve.position.set(-0.35, head.position.y + 0.2, 0);
-  scene.add(intakeValve);
-  toDispose.push(valveGeo, intakeValveMat, exhValveMat);
+  // ── Gas nel cilindro: volume che segue il pistone, colorato con la temperatura ──
+  const gasMat = new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.5, depthWrite: false });
+  const gas = new THREE.Mesh(new THREE.CylinderGeometry(B * 0.92, B * 0.92, 1, 32), gasMat);
+  scene.add(gas);
+  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12),
+    new THREE.MeshBasicMaterial({ color: 0xfff7cc, transparent: true, opacity: 0, depthWrite: false }));
+  flash.position.set(0, headB - 0.05, 0);
+  scene.add(flash);
+  const spray = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.9, 20, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+  spray.position.set(0, headB - 0.45, 0);
+  scene.add(spray);
+  const combLight = new THREE.PointLight(0xff5500, 0, 6);
+  combLight.position.set(0, headB - 0.2, 0);
+  scene.add(combLight);
 
-  const exhValve = new THREE.Mesh(valveGeo, exhValveMat);
-  exhValve.position.set(0.35, head.position.y + 0.2, 0);
-  scene.add(exhValve);
-
-  // ── Piston ────────────────────────────────────────────
-  const pisGeo = new THREE.CylinderGeometry(B * 0.93, B * 0.93, 0.6, 22);
-  const pisMat = stdMat(0x94a3b8, 0, 0, 0.15, 0.95);
-  const piston = new THREE.Mesh(pisGeo, pisMat);
+  // ── Pistone, biella, manovella, volano ──
+  const piston = new THREE.Mesh(new THREE.CylinderGeometry(B * 0.93, B * 0.93, 0.6, 28), solid(0x94a3b8, { emissive: 0xff2200, emissiveIntensity: 0 }));
   scene.add(piston);
-  toDispose.push(pisGeo, pisMat);
-
-  // Piston rings (decorative)
   for (let i = 0; i < 3; i++) {
-    const rGeo = new THREE.TorusGeometry(B * 0.93, 0.04, 6, 22);
-    const rMat = stdMat(0x64748b, 0, 0, 0.1, 0.95);
-    const ring = new THREE.Mesh(rGeo, rMat);
-    ring.position.y = -0.1 + i * 0.18;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(B * 0.93, 0.035, 6, 28), solid(0x64748b));
+    ring.rotation.x = Math.PI / 2; ring.position.y = 0.15 - i * 0.14;
     piston.add(ring);
-    toDispose.push(rGeo, rMat);
   }
-
-  // ── Connecting rod ────────────────────────────────────
-  const conrodGeo = new THREE.BoxGeometry(0.13, 1, 0.13);
-  const conrodMat = stdMat(0xf59e0b, 0, 0, 0.2, 0.9);
-  const conrod    = new THREE.Mesh(conrodGeo, conrodMat);
+  const conrod = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1, 0.14), solid(0xf59e0b));
   scene.add(conrod);
-  toDispose.push(conrodGeo, conrodMat);
-
-  // ── Crankshaft ────────────────────────────────────────
   const crankGrp = new THREE.Group();
   crankGrp.position.set(0, crankY, 0);
   scene.add(crankGrp);
-
-  const discGeo = new THREE.CylinderGeometry(r + 0.25, r + 0.25, 0.22, 20);
-  const discMat = stdMat(0xdc2626, 0, 0, 0.2, 0.95);
-  const crankDisc = new THREE.Mesh(discGeo, discMat);
-  crankDisc.rotation.x = Math.PI / 2;
-  crankGrp.add(crankDisc);
-  toDispose.push(discGeo, discMat);
-
-  // Counterweight
-  const cwGeo = new THREE.BoxGeometry(0.5, 0.35, 0.22);
-  const cwMat = stdMat(0x991b1b);
-  const cw    = new THREE.Mesh(cwGeo, cwMat);
-  cw.position.set(0, -(r + 0.1), 0);
-  crankGrp.add(cw);
-  toDispose.push(cwGeo, cwMat);
-
-  // Crank journal (shaft ends)
-  const jGeo = new THREE.CylinderGeometry(0.16, 0.16, 4.5, 10);
-  const jMat = stdMat(0xb45309, 0, 0, 0.1, 0.98);
-  const journal = new THREE.Mesh(jGeo, jMat);
+  const web = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.25, r + 0.25, 0.22, 24), solid(0xdc2626));
+  web.rotation.x = Math.PI / 2;
+  crankGrp.add(web);
+  const journal = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 4.4, 12), solid(0xb45309));
   journal.rotation.z = Math.PI / 2;
-  crankGrp.add(journal);
-  toDispose.push(jGeo, jMat);
-
-  // Crank pin (offset)
-  const cpGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.5, 10);
-  const cpMat = stdMat(0xfbbf24, 0, 0, 0.1, 0.98);
-  const crankPin = new THREE.Mesh(cpGeo, cpMat);
+  scene.add(journal);
+  journal.position.set(0.2, crankY, 0);
+  const flywheel = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.25, 32), solid(0x334155));
+  flywheel.rotation.z = Math.PI / 2;
+  flywheel.position.set(2.2, crankY, 0);
+  scene.add(flywheel);
+  const fwMark = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.27, 0.8), solid(0xfbbf24));
+  fwMark.position.set(0, 0, 0.45);
+  flywheel.add(fwMark);
+  const crankPin = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.5, 10), solid(0xfbbf24));
   crankPin.rotation.x = Math.PI / 2;
   crankGrp.add(crankPin);
-  toDispose.push(cpGeo, cpMat);
 
-  // ── Combustion light ──────────────────────────────────
-  const combLight = new THREE.PointLight(0xff4400, 0, 5);
-  combLight.position.set(0, head.position.y - 0.3, 0);
-  scene.add(combLight);
+  // ── Collettori: aspirazione a sinistra, scarico a destra ──
+  const inPath = curveOf([[-4.4, headB + 1.25, 0], [-2.2, headB + 1.15, 0], [-0.9, headB + 0.75, 0], [-0.35, headB + 0.05, 0]]);
+  const exPath = curveOf([[0.35, headB + 0.05, 0], [0.9, headB + 0.75, 0], [2.4, headB + 1.15, 0], [3.4, headB + 1.35, 0], [3.6, headB + 2.6, 0]]);
+  const exPlume = curveOf([[3.6, headB + 2.6, 0], [3.9, headB + 3.8, 0.3], [4.4, headB + 5.0, 0.8]]);
+  makeGlassPipe(scene, inPath, 0.22, 0x60a5fa, 0.2);
+  makeGlassPipe(scene, exPath, 0.24, 0x94a3b8, 0.2);
 
-  // ── Phase label sprites ───────────────────────────────
-  const phaseLabels = [
-    makeLabel3d("ASPIRAZIONE",  isDiesel?"aria":"aria+carb.", "#3b82f6"),
-    makeLabel3d("COMPRESSIONE", isDiesel?"alta densità":"mix compresso",  "#f59e0b"),
-    makeLabel3d(isDiesel?"INIEZIONE + COMBUSTIONE":"COMBUSTIONE", "↑ pressione", "#ef4444"),
-    makeLabel3d("SCARICO",      "gas esausti", "#94a3b8"),
+  // ── Termodinamica per l'animazione (aria ideale, γ = 1,4, stessi stati del backend) ──
+  const omega = isDiesel ? 1.0 : 1.15;          // rad/s: un ciclo completo dura ~11-12 s
+  let fase = 0, crank = 0, frazFase = 0;
+  const volRel = pistonTop => 1 + (rc - 1) * Math.min(Math.max((topTDC - pistonTop) / stroke, 0), 1);
+  function statoGas(v) {
+    if (fase === 0) return { T: T1, txt: 'Aspirazione: entra la carica fresca', dur: false };
+    if (fase === 1) return { T: K(T1) * Math.pow(rc / v, g1) - 273.15, txt: 'Compressione 1 → 2', dur: false };
+    if (fase === 2) {
+      if (isDiesel) {
+        if (v <= rco) return { T: K(T2) * v - 273.15, txt: 'Combustione 2 → 3 a pressione costante', dur: true };
+        return { T: K(T3) * Math.pow(rco / v, g1) - 273.15, txt: 'Espansione 3 → 4: il gas spinge il pistone', dur: false };
+      }
+      if (frazFase < 0.12) return { T: T3, txt: 'Combustione 2 → 3 a volume costante (scintilla)', dur: true };
+      return { T: K(T3) * Math.pow(1 / v, g1) - 273.15, txt: 'Espansione 3 → 4: il gas spinge il pistone', dur: false };
+    }
+    return { T: T4, txt: 'Scarico 4 → 1: i gas caldi escono (cessione di Q₂)', dur: false };
+  }
+
+  const flows = [
+    makeFlow(scene, [{ curve: inPath, speed: 1, c0: '#93c5fd', c1: hexOf(coloreT(T1)), s0: 0.09, o0: 0, o1: 1 }],
+      { count: 22, period: 1.4, gate: () => (fase === 0 ? 1 : 0) }),
+    makeFlow(scene, [
+      { curve: exPath,  speed: 1.0, c0: hexOf(coloreT(T4)), s0: 0.1 },
+      { curve: exPlume, speed: 0.8, c0: hexOf(coloreT(T4)), c1: '#64748b', s0: 0.1, s1: 0.2, o0: 1, o1: 0 },
+    ], { count: 26, period: 1.6, gate: () => (fase === 3 ? 1 : 0) }),
   ];
-  phaseLabels.forEach(lbl => {
-    lbl.position.set(4.4, 3, 0);
-    lbl.visible = false;
-    scene.add(lbl);
+
+  // ── Etichette ──
+  const nomi = new THREE.Group(); scene.add(nomi);
+  const nome = (t, s, col, p, size = 0.62) => { const l = makeLabel3d(t, s, col, size); l.position.copy(p); nomi.add(l); };
+  nome(isDiesel ? 'ARIA' : 'ARIA + BENZINA', 'aspirazione', '#93c5fd', V3(-4.4, headB + 2.0, 0));
+  nome(isDiesel ? 'INIETTORE' : 'CANDELA', isDiesel ? 'gasolio' : 'scintilla', '#e5e7eb', V3(-0.9, headB + 1.75, 0.6), 0.5);
+  nome('VOLANO', null, '#cbd5e1', V3(2.2, crankY - 1.45, 0.4), 0.5);
+  nome(`η = ${fmtNum(eta, 1)} %`, `${isDiesel ? 'Diesel' : 'Otto'} · rc = ${fmtNum(rc)}`, '#e2e8f0', V3(-4.4, 0.2, 0), 0.7);
+
+  // ── Scambi con l'esterno ──
+  const scambi = new THREE.Group(); scene.add(scambi);
+  const maxE = E.qIn ?? 1;
+  const mk = o => makeEnergyArrow(scambi, { maxEnergy: maxE, ...o });
+  const aQ1 = mk({ from: [0, headB + 3.1, 0], to: [0, headB + 0.75, 0], color: COL.qIn, energy: E.qIn,
+    label: `Q₁ = ${fmtE(E.qIn)}`, sub: isDiesel ? 'gasolio che brucia' : 'benzina che brucia', labelPos: [0, headB + 3.75, 0], labelSize: 0.66 });
+  const aW = mk({ from: [2.55, crankY, 0], to: [5.6, crankY, 0], color: COL.wOut, energy: E.wNet,
+    label: `W = ${fmtE(E.wNet)}`, sub: "lavoro utile all'albero", labelPos: [4.6, crankY + 1.2, 0], labelSize: 0.66 });
+  const aQ2 = mk({ from: [3.6, headB + 2.75, 0], to: [3.6, headB + 4.1, 0], color: COL.qOut, energy: E.qOut,
+    label: `Q₂ = ${fmtE(E.qOut)}`, sub: 'gas di scarico', labelPos: [5.2, headB + 2.2, 0], labelSize: 0.66 });
+  const arrows = [aQ1, aW, aQ2];
+  if (E.perdite > 0.5) {
+    arrows.push(mk({ from: [-1.6, crankY - 1.2, 0], to: [-4.0, crankY - 1.2, 0], color: COL.perdite, energy: E.perdite,
+      label: `perdite ${fmtE(E.perdite)}`, sub: 'attriti meccanici', labelPos: [-4.4, crankY - 0.25, 0], labelSize: 0.6 }));
+  }
+
+  const overlay = makeOverlay(container, {
+    legend: {
+      title: 'Temperatura del gas nel cilindro',
+      gradient: { css: gradienteCSS(Math.min(T1, 20), Math.max(T3, 400)), min: fmtT(Math.min(T1, 20)), max: fmtT(Math.max(T3, 400)) },
+      note: 'Le frecce si illuminano nella fase in cui avviene lo scambio.',
+    },
+    toggles: [
+      { key: 'scambi', label: "Scambi con l'esterno", objs: [scambi] },
+      { key: 'nomi',   label: 'Etichette', objs: [nomi] },
+    ],
+    info: E.qIn != null ? `Bilancio: Q₁ ${fmtNum(E.qIn)} = W ${fmtNum(E.wNet)} + Q₂ ${fmtNum(E.qOut)}${E.perdite > 0.5 ? ` + perdite ${fmtNum(E.perdite)}` : ''} kJ/kg` : '',
   });
 
-  let lastPhase = -1;
+  const tmpC = new THREE.Color();
+  let lastLive = '';
+  return startLoop(base, (dt) => {
+    crank += dt * omega;
+    const cyc = crank % (4 * Math.PI);
+    fase = Math.floor(cyc / Math.PI) % 4;
+    frazFase = (cyc % Math.PI) / Math.PI;
 
-  // ── Additional labels ────────────────────────────────
-  const lblEta = makeLabel3d(`η = ${eta.toFixed(1)}%`, isDiesel?"ciclo Diesel":"ciclo Otto", "#e2e8f0");
-  lblEta.position.set(-4.2, 5, 0);
-  scene.add(lblEta);
-
-  const rc = risultati?.parametri?.rapporto_compressione ?? "—";
-  const lblRc = makeLabel3d(`rc = ${rc}`, "rapporto compressione", "#94a3b8");
-  lblRc.position.set(-4.2, 3.1, 0);
-  scene.add(lblRc);
-
-  // Speed
-  const omega = (1 + (eta / 100) * 2.5) * (isDiesel ? 0.8 : 1); // Diesel runs slower
-
-  function animate() {
-    animId = requestAnimationFrame(animate);
-    const dt = clock.getDelta();
-    const t  = clock.getElapsedTime();
-
-    const crankAngle  = t * omega;
-    const cycleAngle  = crankAngle % (4 * Math.PI);
-    const strokePhase = Math.floor(cycleAngle / Math.PI) % 4; // 0-3
-
-    // Piston position (exact slider-crank formula)
-    const pistonY = crankY + L * Math.sqrt(1 - Math.pow(r * Math.sin(crankAngle) / L, 2)) + r * Math.cos(crankAngle);
+    const pistonY = crankY + L * Math.sqrt(1 - Math.pow(r * Math.sin(crank) / L, 2)) + r * Math.cos(crank);
     piston.position.set(0, pistonY, 0);
-
-    // Crankpin world position
-    crankPin.position.set(r * Math.sin(crankAngle), r * Math.cos(crankAngle), 0);
-    crankDisc.rotation.y = crankAngle;
-
-    // Connecting rod (scale + rotate between crankpin and piston)
-    const cpWorldX = r * Math.sin(crankAngle);
-    const cpWorldY = crankY + r * Math.cos(crankAngle);
-    const ppWorldY = pistonY - 0.3;
-    const dx = 0 - cpWorldX;
-    const dy = ppWorldY - cpWorldY;
-    const conLen = Math.sqrt(dx*dx + dy*dy);
-    conrod.scale.y   = conLen;
-    conrod.position.set((cpWorldX + 0) / 2, (cpWorldY + ppWorldY) / 2, 0);
+    const cpX = r * Math.sin(crank), cpY = crankY + r * Math.cos(crank);
+    crankPin.position.set(cpX, cpY - crankY, 0);
+    web.rotation.y = crank;
+    flywheel.rotation.x = -crank;
+    const top = pistonY + 0.3, pinY = pistonY - 0.3;
+    const dx = -cpX, dy = pinY - cpY;
+    conrod.scale.y = Math.sqrt(dx * dx + dy * dy);
+    conrod.position.set(cpX / 2, (cpY + pinY) / 2, 0);
     conrod.rotation.z = Math.atan2(-dx, dy);
 
-    // Valve animation (simplified: intake valve goes down during intake, exhaust valve during exhaust)
-    intakeValve.position.y = head.position.y + 0.2 + (strokePhase === 0 ? -0.18 : 0);
-    exhValve.position.y    = head.position.y + 0.2 + (strokePhase === 3 ? -0.18 : 0);
+    const lift = f => Math.sin(Math.PI * f) * 0.16;
+    intakeValve.position.set(-0.35, headB + 0.3 - (fase === 0 ? lift(frazFase) : 0), 0);
+    exhValve.position.set(0.35, headB + 0.3 - (fase === 3 ? lift(frazFase) : 0), 0);
 
-    // Combustion effect (power stroke: phase 2)
-    if (strokePhase === 2) {
-      const frac = 1 - (cycleAngle - 2*Math.PI) / Math.PI;
-      combLight.intensity = frac * 5;
-      piston.material.emissive.setHex(0xff2200);
-      piston.material.emissiveIntensity = frac * 0.3;
-    } else {
-      combLight.intensity = 0;
-      piston.material.emissiveIntensity = 0;
-    }
+    const v = volRel(top);
+    const s = statoGas(v);
+    const h = Math.max(headB - top, 0.02);
+    gas.scale.y = h;
+    gas.position.y = top + h / 2;
+    gasMat.color.copy(tmpC.copy(coloreT(s.T)));
+    gasMat.opacity = fase === 3 ? 0.5 - 0.3 * frazFase : (fase === 0 ? 0.3 + 0.2 * frazFase : 0.55);
 
-    // Phase labels
-    if (strokePhase !== lastPhase) {
-      phaseLabels.forEach((l, i) => l.visible = i === strokePhase);
-      lastPhase = strokePhase;
-    }
+    const burning = s.dur;
+    const k = burning ? 1 : (fase === 2 ? Math.max(0, 1 - frazFase * 2) : 0);
+    combLight.intensity = 5 * k;
+    piston.material.emissiveIntensity = 0.25 * k;
+    flash.material.opacity = !isDiesel && burning ? 0.9 : 0;
+    flash.scale.setScalar(1 + (!isDiesel && burning ? frazFase * 6 : 0));
+    spray.material.opacity = isDiesel && burning ? 0.55 : 0;
 
-    controls.update();
-    renderer.render(scene, cam);
-  }
-  animate();
+    aQ1.setActive(burning || (fase === 2 && frazFase < 0.3));
+    aW.setActive(fase === 2);
+    aQ2.setActive(fase === 3);
+    flows.forEach(f => f.update(dt));
+    arrows.forEach(a => a.update(dt));
 
-  return {
-    cam, controls,
-    dispose() {
-      cancelAnimationFrame(animId);
-      window.removeEventListener('resize', onResize);
-      toDispose.forEach(x => x?.dispose?.());
-      renderer.dispose(); try { renderer.forceContextLoss(); } catch(_) {} controls.dispose();
-      container.innerHTML = '';
-    }
-  };
+    const live = `Fase ${fase + 1} di 4 · ${s.txt} · gas a ${fmtT(s.T)}`;
+    if (live !== lastLive) { overlay.setLive(live); lastLive = live; }
+  });
 }
 </script>
 
