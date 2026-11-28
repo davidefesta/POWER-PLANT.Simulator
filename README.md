@@ -175,12 +175,12 @@ simulatore_completo.html  Frontend, versione completa
 
 ## Screenshot
 
-Gli screenshot vanno nella cartella [`docs/`](docs/).
+Gli screenshot vanno nella cartella [`Images/`](Images/).
 
 <!-- Esempio, da decommentare quando aggiungi le immagini:
-![Versione del corso](docs/simulatore-corso.png)
-![Versione completa](docs/simulatore-completo.png)
-![Vista 3D](docs/vista-3d.png)
+![Versione del corso](Images/simulatore-corso.png)
+![Versione completa](Images/simulatore-completo.png)
+![Vista 3D](Images/vista-3d.png)
 -->
 
 ## Riferimenti
