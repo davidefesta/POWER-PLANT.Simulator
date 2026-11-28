@@ -7,6 +7,8 @@ impianti a vapore (Rankine/Hirn), turbine a gas (Joule-Brayton) e motori alterna
 (Otto, Diesel). Si cambiano i parametri con gli slider e il ciclo viene ricalcolato
 in tempo reale, con diagrammi, bilanci energetici e una vista 3D animata dell'impianto.
 
+**Vuoi provarlo?** Segui la guida passo passo in [Come avviarlo](#come-avviarlo).
+
 Il backend è scritto in Python (FastAPI) e usa [CoolProp](http://www.coolprop.org/)
 per le proprietà reali del vapore d'acqua; il frontend è una pagina
 HTML singola con React, Chart.js e Three.js caricati da CDN.
@@ -68,40 +70,80 @@ Dalle due pagine si passa all'altra con il link in alto.
 **Diesel**
 - Base
 
-## Installazione
+## Come avviarlo
 
-Serve Python 3.9 o successivo.
+Il simulatore gira sul tuo computer: non c'è (ancora) una versione online.
+Ci vogliono circa 5 minuti la prima volta.
+
+> Nei comandi qui sotto, su **Windows** scrivi `python` al posto di `python3`.
+
+### 1. Installa Python
+
+Serve Python 3.9 o successivo. Per controllare se ce l'hai, apri un terminale
+(vedi il passo 3) e scrivi `python3 --version`. Se non è installato, scaricalo da
+[python.org/downloads](https://www.python.org/downloads/).
+Su Windows, durante l'installazione spunta **"Add Python to PATH"**.
+
+### 2. Scarica il progetto
+
+In alto in questa pagina premi il pulsante verde **Code → Download ZIP** e
+scompatta il file (ottieni la cartella `POWER-PLANT.Simulator-main`).
+
+Se usi git, in alternativa:
 
 ```bash
 git clone https://github.com/davidefesta/POWER-PLANT.Simulator.git
-cd POWER-PLANT.Simulator
-python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
 ```
 
-## Avvio
+### 3. Apri un terminale nella cartella del progetto
 
-Servono due terminali, uno per il backend e uno per il frontend.
+- **macOS**: apri l'app *Terminale*, scrivi `cd ` (con lo spazio), trascina la
+  cartella del progetto dentro la finestra e premi Invio.
+- **Windows**: apri la cartella in Esplora file, clicca sulla barra dell'indirizzo,
+  scrivi `cmd` e premi Invio.
 
-Backend (API su http://localhost:8000):
+### 4. Installa le librerie (solo la prima volta)
+
+```bash
+python3 -m pip install -r requirements.txt
+```
+
+### 5. Avvia il calcolo (backend)
 
 ```bash
 python3 run_server.py
 ```
 
-Frontend (pagine su http://localhost:3000):
+Lascia aperta questa finestra: deve restare accesa mentre usi il simulatore.
+
+### 6. Avvia le pagine (frontend)
+
+Apri **un secondo terminale** nella stessa cartella (come al passo 3) e scrivi:
 
 ```bash
 python3 run_frontend.py
 ```
 
-Poi apri nel browser:
+### 7. Apri il simulatore nel browser
 
 - http://localhost:3000/simulatore.html — versione del corso
 - http://localhost:3000/simulatore_completo.html — versione completa
 
-La documentazione interattiva delle API è su http://localhost:8000/docs.
+Per chiudere tutto, premi **Ctrl+C** in entrambi i terminali.
+
+### Se qualcosa non va
+
+- **La pagina si apre ma non compaiono i risultati**: il backend del passo 5 non è
+  acceso, oppure si è chiuso con un errore (guarda il primo terminale).
+- **`command not found: python3`** (o `'python' non è riconosciuto` su Windows):
+  Python non è installato o, su Windows, manca la spunta "Add Python to PATH".
+- **`Address already in use`**: il simulatore è già acceso in un altro terminale;
+  chiudi quello o usa direttamente il browser.
+- La prima apertura richiede internet, perché la pagina scarica alcune librerie
+  (React, Chart.js, Three.js).
+
+Per sviluppatori: la documentazione interattiva delle API è su
+http://localhost:8000/docs.
 
 ## Struttura
 
