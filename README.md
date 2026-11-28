@@ -173,27 +173,6 @@ simulatore_completo.html  Frontend, versione completa
 - Il frontend carica React, Babel, Chart.js e Three.js da CDN: al primo avvio serve
   una connessione a internet.
 
-## Screenshot
-
-### Vista 3D dell'impianto
-
-Il fluido scorre nell'impianto cambiando colore con il suo stato; le frecce mostrano gli scambi
-con l'esterno (calore dal combustibile, calore ceduto, lavoro prodotto).
-
-![Vista 3D dell'impianto a vapore con stati del ciclo e scambi di energia](Images/vista-3d.png)
-
-### Versione del corso
-
-![Pagina principale della versione del corso, con la scheda didattica del ciclo Rankine/Hirn](Images/simulatore-corso.png)
-
-### Diagramma T-s
-
-![Diagramma T-s del ciclo Hirn con la curva di saturazione](Images/diagramma-ts.png)
-
-### Cicli della versione completa
-
-![Pulsanti dei cicli disponibili nella versione completa](Images/cicli-versione-completa.png)
-
 ## Riferimenti
 
 Il progetto prende come riferimento il corso di **Sistemi Energetici** dell'Università
