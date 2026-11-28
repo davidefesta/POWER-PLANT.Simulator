@@ -179,6 +179,9 @@ Il progetto prende come riferimento il corso di **Sistemi Energetici** dell'Univ
 degli Studi di Salerno (UniSa). Il repository non contiene materiale del corso
 (dispense, slide o esercizi).
 
+## Nota
+Il progetto è stato sviluppato con strumenti di programmazione assistita dall'AI. Ho definito funzionalità e output in base alle esigenze degli studenti e verificato la coerenza dei risultati rispetto agli input.
+
 ## Licenza
 
 Distribuito con licenza MIT. Vedi [LICENSE](LICENSE).
